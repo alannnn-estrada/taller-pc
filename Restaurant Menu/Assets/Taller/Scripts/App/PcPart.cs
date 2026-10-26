@@ -11,6 +11,7 @@ namespace Taller
         Renderer[] renderers;
         MaterialPropertyBlock block;
         bool selected;
+        public bool Selected => selected;
 
         /// <summary>Gathers the renderers that belong to this part (not to a nested part, not LEDs or dust).</summary>
         public void Collect()
@@ -31,7 +32,7 @@ namespace Taller
         {
             if (!selected) return;
             float k = 0.3f + 0.3f * Mathf.Sin(Time.unscaledTime * 5f);
-            Apply(new Color(0.1f, 0.85f, 0.78f) * k);
+            Apply(new Color(1f, 0.42f, 0.08f) * k * 1.6f);
         }
 
         void Apply(Color color)

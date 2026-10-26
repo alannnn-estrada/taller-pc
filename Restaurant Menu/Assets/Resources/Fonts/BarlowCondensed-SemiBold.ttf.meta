@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 847bf68474dd5ca40838107ddfa57ea0
+guid: f61ba1bfd30f7304c9952cdddc3a43fa
 TrueTypeFontImporter:
   externalObjects: {}
   serializedVersion: 4
@@ -9,7 +9,7 @@ TrueTypeFontImporter:
   characterPadding: 1
   includeFontData: 1
   fontNames:
-  - Space Grotesk
+  - Barlow Condensed
   fallbackFontReferences: []
   customCharacters: 
   fontRenderingMode: 0

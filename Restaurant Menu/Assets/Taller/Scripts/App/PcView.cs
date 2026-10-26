@@ -14,6 +14,9 @@ namespace Taller
     {
         public readonly Dictionary<PartId, PcPart> parts = new();
         public Transform root;
+        public Camera viewCamera;
+        public bool hotspotsOn = true;
+        GameObject deskGroup;
 
         // ---- rigs ----
 
@@ -73,10 +76,11 @@ namespace Taller
 
         // ---- materials ----
 
-        Material black, darkMetal, steel, alu, gold, white, board, ramPcb, wood, rubber, copper;
+        Material shell, black, darkMetal, steel, alu, gold, white, board, ramPcb, wood, rubber, copper;
 
         void MakeMaterials()
         {
+            shell = Gen.Mat(Gen.Hex(0x9ea6af), 0.35f, 0.4f);
             black = Gen.Mat(Gen.Hex(0x15171c), 0.3f, 0.45f);
             darkMetal = Gen.Mat(Gen.Hex(0x262a31), 0.85f, 0.55f);
             steel = Gen.Mat(Gen.Hex(0x9aa3ad), 1f, 0.6f);
@@ -123,27 +127,35 @@ namespace Taller
             return t;
         }
 
-        FanRig BuildFan(Transform parent, string name, Vector3 pos, Quaternion rot, float d, bool lit, Func<float> dust, Func<bool> spins, float rpm)
+        FanRig BuildFan(Transform parent, string name, Vector3 pos, Quaternion rot, float d, bool lit, Func<float> dust, Func<bool> spins, float rpm, bool useModel = true)
         {
             var fan = new GameObject(name).transform;
             fan.SetParent(parent, false);
             fan.localPosition = pos;
             fan.localRotation = rot;
-            Gen.Box(fan, "Frame", Vector3.zero, new Vector3(d, d, 0.024f), black);
-            Gen.Cyl(fan, "Opening", new Vector3(0, 0, 0.0122f), d * 0.9f, 0.0006f, rubber, Quaternion.Euler(90, 0, 0));
-            var rotor = new GameObject("Rotor").transform;
-            rotor.SetParent(fan, false);
-            rotor.localPosition = new Vector3(0, 0, 0.0135f);
-            Gen.Cyl(rotor, "Hub", Vector3.zero, d * 0.26f, 0.008f, darkMetal, Quaternion.Euler(90, 0, 0));
-            var bladeMat = Gen.Mat(Gen.Hex(0x2a2e36), 0.2f, 0.4f);
-            for (int i = 0; i < 7; i++)
+            Transform rotor = null;
+            var model = useModel ? ModelKit.Place("fan", fan, Vector3.zero, Quaternion.Euler(-90, 0, 0), new Vector3(d, d, d * 0.3f), "Model") : null;
+            if (model != null) rotor = ModelKit.Find(model, "blades_2");
+            if (rotor == null)
             {
-                var arm = new GameObject("Arm").transform;
-                arm.SetParent(rotor, false);
-                arm.localRotation = Quaternion.Euler(0, 0, i * 360f / 7f);
-                var blade = Gen.Box(arm, "Blade", new Vector3(d * 0.29f, 0, 0), new Vector3(d * 0.3f, d * 0.13f, 0.0016f), bladeMat, Quaternion.Euler(28, 0, 0));
-                blade.localRotation = Quaternion.Euler(28f, 0f, 0f);
+                if (model != null) Destroy(model.gameObject);
+                Gen.Box(fan, "Frame", Vector3.zero, new Vector3(d, d, 0.024f), black);
+                Gen.Cyl(fan, "Opening", new Vector3(0, 0, 0.0122f), d * 0.9f, 0.0006f, rubber, Quaternion.Euler(90, 0, 0));
+                rotor = new GameObject("Rotor").transform;
+                rotor.SetParent(fan, false);
+                rotor.localPosition = new Vector3(0, 0, 0.0135f);
+                Gen.Cyl(rotor, "Hub", Vector3.zero, d * 0.26f, 0.008f, darkMetal, Quaternion.Euler(90, 0, 0));
+                var bladeMat = Gen.Mat(Gen.Hex(0x2a2e36), 0.2f, 0.4f);
+                for (int i = 0; i < 7; i++)
+                {
+                    var arm = new GameObject("Arm").transform;
+                    arm.SetParent(rotor, false);
+                    arm.localRotation = Quaternion.Euler(0, 0, i * 360f / 7f);
+                    var blade = Gen.Box(arm, "Blade", new Vector3(d * 0.29f, 0, 0), new Vector3(d * 0.3f, d * 0.13f, 0.0016f), bladeMat, Quaternion.Euler(28, 0, 0));
+                    blade.localRotation = Quaternion.Euler(28f, 0f, 0f);
+                }
             }
+            else lit = false;
             var rig = new FanRig { rotor = rotor, dust = dust, spins = spins, rpm = rpm };
             if (lit)
                 for (int i = 0; i < 12; i++)
@@ -152,7 +164,7 @@ namespace Taller
                     var led = LedBox(fan, new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0) * d * 0.46f + new Vector3(0, 0, 0.0121f), new Vector3(d * 0.05f, d * 0.05f, 0.0012f));
                     rig.leds.Add(led.GetComponent<Renderer>());
                 }
-            var dustQuad = Gen.Box(fan, "Dust", new Vector3(0, 0, 0.0185f), new Vector3(d * 0.96f, d * 0.96f, 0.0003f), Gen.Alpha(dustTexture));
+            var dustQuad = Gen.Box(fan, "Dust", new Vector3(0, 0, model != null ? d * 0.155f : 0.0185f), new Vector3(d * 0.96f, d * 0.96f, 0.0003f), Gen.Alpha(dustTexture));
             Gen.NoHighlight(dustQuad);
             rig.dustRenderer = dustQuad.GetComponent<Renderer>();
             fans.Add(rig);
@@ -220,7 +232,7 @@ namespace Taller
             var inner = lightGo.GetComponent<Light>();
             inner.type = LightType.Point;
             inner.range = 1.4f;
-            inner.intensity = 0.55f;
+            inner.intensity = 0.3f;
             inner.color = new Color(0.85f, 0.95f, 1f);
             inner.shadows = LightShadows.None;
             BuildDesk();
@@ -235,12 +247,105 @@ namespace Taller
             BuildCables();
             BuildMonitor();
             foreach (var p in parts.Values) p.Collect();
+            BuildHotspots();
+        }
+
+        /// <summary>In AR the real table replaces the virtual desk.</summary>
+        public void SetAr(bool ar)
+        {
+            if (deskGroup != null) deskGroup.SetActive(!ar);
+        }
+
+        // ---- hotspots: pulsing rings that show what can be touched ----
+
+        class Hotspot
+        {
+            public Transform t;
+            public PcPart part;
+            public float phase;
+        }
+
+        readonly List<Hotspot> hotspots = new();
+
+        static Texture2D ringTexture;
+
+        static Texture2D RingTexture()
+        {
+            if (ringTexture != null) return ringTexture;
+            const int N = 128;
+            var tex = new Texture2D(N, N, TextureFormat.RGBA32, true) { name = "HotspotRing", wrapMode = TextureWrapMode.Clamp };
+            var ink = new Color(0.12f, 0.1f, 0.09f);
+            var orange = Gen.Hex(0xF26B1D);
+            var chalk = Gen.Hex(0xFFF8E8);
+            for (int y = 0; y < N; y++)
+                for (int x = 0; x < N; x++)
+                {
+                    float r = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(N / 2f, N / 2f)) / (N / 2f);
+                    Color c = Color.clear;
+                    if (r < 0.2f) c = chalk;
+                    else if (r < 0.27f) c = ink;
+                    else if (r > 0.62f && r < 0.72f) c = ink;
+                    else if (r >= 0.72f && r < 0.9f) c = orange;
+                    else if (r >= 0.9f && r < 0.98f) c = ink;
+                    if (r > 0.97f) c.a *= Mathf.Clamp01((1f - r) / 0.03f);
+                    tex.SetPixel(x, y, c);
+                }
+            tex.Apply();
+            return ringTexture = tex;
+        }
+
+        void BuildHotspots()
+        {
+            hotspots.Clear();
+            var mat = Gen.Alpha(RingTexture());
+            int index = 0;
+            foreach (var part in parts.Values)
+            {
+                if (part.id is PartId.Monitor or PartId.Motherboard or PartId.Psu or PartId.CpuCooler) continue;
+                Vector3 at;
+                if (part.id == PartId.Chassis) at = new Vector3(0.15f, 0.468f, 0.06f);
+                else if (part.id == PartId.SidePanel) at = new Vector3(0.12f, 0.36f, 0.12f);
+                else
+                {
+                    var col = part.GetComponentInChildren<Collider>();
+                    if (col == null) continue;
+                    at = root.InverseTransformPoint(col.bounds.center);
+                }
+                var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                Destroy(quad.GetComponent<Collider>());
+                quad.name = "Hotspot_" + part.id;
+                quad.transform.SetParent(root, false);
+                quad.transform.localPosition = at;
+                var r = quad.GetComponent<MeshRenderer>();
+                r.sharedMaterial = mat;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.receiveShadows = false;
+                quad.AddComponent<NoGlow>();
+                hotspots.Add(new Hotspot { t = quad.transform, part = part, phase = index++ * 0.7f });
+            }
+        }
+
+        void UpdateHotspots(float time)
+        {
+            if (viewCamera == null) return;
+            foreach (var h in hotspots)
+            {
+                bool needsPanel = PartInfo.NeedsOpenPanel(h.part.id);
+                bool show = hotspotsOn && !h.part.Selected && (!needsPanel || sim.panelOpen) && (h.part.id != PartId.SidePanel || !sim.panelOpen);
+                h.t.gameObject.SetActive(show);
+                if (!show) continue;
+                h.t.rotation = viewCamera.transform.rotation;
+                float size = 0.042f * (1f + 0.16f * Mathf.Sin(time * 4f + h.phase));
+                h.t.localScale = Vector3.one * size;
+            }
         }
 
         void BuildDesk()
         {
-            Gen.Box(root, "Desk", new Vector3(-0.25f, -0.02f, 0f), new Vector3(2.4f, 0.04f, 1.1f), wood);
-            Gen.Box(root, "DeskPad", new Vector3(-0.2f, 0.0006f, 0.2f), new Vector3(1.0f, 0.0012f, 0.4f), Gen.Mat(Gen.Hex(0x1d2430), 0f, 0.2f));
+            deskGroup = new GameObject("DeskGroup");
+            deskGroup.transform.SetParent(root, false);
+            Gen.Box(deskGroup.transform, "Desk", new Vector3(-0.25f, -0.02f, 0f), new Vector3(2.4f, 0.04f, 1.1f), wood);
+            Gen.Box(deskGroup.transform, "DeskPad", new Vector3(-0.2f, 0.0006f, 0.2f), new Vector3(1.0f, 0.0012f, 0.4f), Gen.Mat(Gen.Hex(0x1d2430), 0f, 0.2f));
             var strip = Gen.Box(root, "PowerStrip", new Vector3(-0.66f, 0.012f, 0.14f), new Vector3(0.22f, 0.024f, 0.05f), white);
             Gen.Box(strip, "Switch", new Vector3(0.3f, 0.5f, 0.52f), new Vector3(0.1f, 0.12f, 0.05f), Gen.Mat(Gen.Hex(0xd7413f), 0f, 0.3f, 0.6f));
         }
@@ -250,12 +355,12 @@ namespace Taller
             const float D = 0.44f, H = 0.46f, W = 0.205f;
             var chassis = Part(PartId.Chassis, root, "Chassis", Vector3.zero);
             var t = chassis.transform;
-            Gen.Box(t, "Floor", new Vector3(0, 0.006f, 0), new Vector3(D, 0.012f, W), black);
-            Gen.Box(t, "Top", new Vector3(0, H - 0.006f, 0), new Vector3(D, 0.012f, W), black);
-            Gen.Box(t, "BackWall", new Vector3(0, H / 2f, -W / 2f + 0.002f), new Vector3(D, H, 0.004f), Gen.Mat(Gen.Hex(0x0d0e11), 0.5f, 0.35f));
-            var grill = Gen.Mat(Color.white, 0f, 0.4f, 0f, Gen.Grill(256, Gen.Hex(0x16181d), Gen.Hex(0x050506)));
+            Gen.Box(t, "Floor", new Vector3(0, 0.006f, 0), new Vector3(D, 0.012f, W), shell);
+            Gen.Box(t, "Top", new Vector3(0, H - 0.006f, 0), new Vector3(D, 0.012f, W), shell);
+            Gen.Box(t, "BackWall", new Vector3(0, H / 2f, -W / 2f + 0.002f), new Vector3(D, H, 0.004f), Gen.Mat(Gen.Hex(0x59616b), 0.4f, 0.4f));
+            var grill = Gen.Mat(Color.white, 0f, 0.4f, 0f, Gen.Grill(256, Gen.Hex(0xa5adb6), Gen.Hex(0x2f343b)));
             var front = Gen.Box(t, "Front", new Vector3(D / 2f - 0.006f, H / 2f, 0), new Vector3(0.012f, H, W), grill);
-            Gen.Box(t, "Rear", new Vector3(-D / 2f + 0.006f, H / 2f, 0), new Vector3(0.012f, H, W), Gen.Mat(Gen.Hex(0x121317), 0.5f, 0.4f));
+            Gen.Box(t, "Rear", new Vector3(-D / 2f + 0.006f, H / 2f, 0), new Vector3(0.012f, H, W), shell);
             Gen.Box(t, "Foot1", new Vector3(0.17f, -0.004f, 0.07f), new Vector3(0.04f, 0.008f, 0.03f), rubber);
             Gen.Box(t, "Foot2", new Vector3(-0.17f, -0.004f, 0.07f), new Vector3(0.04f, 0.008f, 0.03f), rubber);
             // The colliders of the frame: the glass side is its own part.
@@ -263,13 +368,13 @@ namespace Taller
             Col(t, new Vector3(0, 0.006f, 0), new Vector3(D, 0.02f, W));
             Col(t, new Vector3(D / 2f - 0.006f, H / 2f, 0), new Vector3(0.02f, H, W));
             Col(t, new Vector3(-D / 2f + 0.006f, H / 2f, 0), new Vector3(0.02f, H, W));
-            Gen.Label(t, "TALLER", 0.012f, Gen.Hex(0x19b5a5), new Vector3(D / 2f + 0.0002f, H - 0.04f, 0.0f), Quaternion.Euler(0, -90, 0));
+            Gen.Label(t, "TALLER", 0.012f, Gen.Hex(0xF26B1D), new Vector3(D / 2f + 0.0002f, H - 0.04f, 0.0f), Quaternion.Euler(0, -90, 0));
             _ = front;
 
             var glass = Part(PartId.SidePanel, root, "SidePanel", new Vector3(0, H / 2f, W / 2f + 0.002f));
             panel = glass.transform;
             Gen.Box(panel, "Glass", Vector3.zero, new Vector3(D - 0.024f, H - 0.024f, 0.003f), Gen.Glass(new Color(0.55f, 0.75f, 0.85f, 0.05f), 0.55f));
-            panelFrame = Gen.Box(panel, "Frame", Vector3.zero, new Vector3(D - 0.01f, H - 0.01f, 0.0015f), Gen.Mat(Gen.Hex(0x0b0c0e), 0.5f, 0.4f));
+            panelFrame = Gen.Box(panel, "Frame", Vector3.zero, new Vector3(D - 0.01f, H - 0.01f, 0.0015f), Gen.Mat(Gen.Hex(0xcfd4d9), 0.3f, 0.45f));
             panelFrame.localPosition = new Vector3(0, 0, -0.0013f);
             panelFrame.gameObject.SetActive(false);
             panelCollider = Col(panel, Vector3.zero, new Vector3(D - 0.02f, H - 0.02f, 0.012f));
@@ -288,7 +393,7 @@ namespace Taller
             Gen.Box(t, "VrmLeft", L(-0.125f, 0.28f, -0.078f), new Vector3(0.018f, 0.09f, 0.016f), darkMetal);
             Gen.Box(t, "VrmTop", L(-0.07f, 0.35f, -0.078f), new Vector3(0.09f, 0.016f, 0.016f), darkMetal);
             Gen.Box(t, "Chipset", L(0.05f, 0.125f, -0.08f), new Vector3(0.05f, 0.05f, 0.012f), Gen.Mat(Gen.Hex(0x303640), 0.8f, 0.5f));
-            Gen.Label(t, "B550", 0.01f, Gen.Hex(0x19b5a5), L(0.05f, 0.125f, -0.0735f));
+            Gen.Label(t, "B550", 0.01f, Gen.Hex(0xF26B1D), L(0.05f, 0.125f, -0.0735f));
             for (int i = 0; i < 3; i++)
                 Gen.Box(t, "Pcie" + i, L(-0.045f, 0.098f + i * 0.045f, -0.0835f), new Vector3(0.16f, 0.006f, 0.005f), black);
             Gen.Box(t, "Atx24", L(0.108f, 0.2f, -0.081f), new Vector3(0.008f, 0.05f, 0.012f), white);
@@ -305,7 +410,7 @@ namespace Taller
             var psu = Part(PartId.Psu, root, "Psu", new Vector3(-0.095f, 0.044f, 0f));
             var t = psu.transform;
             Gen.Box(t, "Shroud", Vector3.zero, new Vector3(0.19f, 0.088f, 0.19f), Gen.Mat(Gen.Hex(0x1b1d23), 0.7f, 0.55f));
-            Gen.Box(t, "ShroudStripe", new Vector3(0, 0.03f, 0.0955f), new Vector3(0.19f, 0.004f, 0.0016f), Gen.Mat(Gen.Hex(0x19b5a5), 0f, 0.3f, 0.7f));
+            Gen.Box(t, "ShroudStripe", new Vector3(0, 0.03f, 0.0955f), new Vector3(0.19f, 0.004f, 0.0016f), Gen.Mat(Gen.Hex(0xF26B1D), 0f, 0.3f, 0.7f));
             Gen.Label(t, "850W", 0.014f, Gen.Hex(0x8b96a3), new Vector3(0.05f, -0.025f, 0.0962f));
             Col(t, Vector3.zero, new Vector3(0.19f, 0.088f, 0.19f));
 
@@ -331,11 +436,16 @@ namespace Taller
             var cooler = Part(PartId.CpuCooler, root, "CpuCooler", new Vector3(-0.07f, 0.268f, 0f));
             coolerBody = cooler.transform;
             var t = coolerBody;
-            var fins = Gen.Mat(Color.white, 1f, 0.5f, 0f, Gen.Grill(256, Gen.Hex(0xb5bcc4), Gen.Hex(0x3b4047)));
-            Gen.Box(t, "Fins", new Vector3(0, 0, -0.045f), new Vector3(0.085f, 0.125f, 0.07f), fins);
-            for (int i = 0; i < 4; i++)
-                Gen.Cyl(t, "Pipe" + i, new Vector3(-0.03f + i * 0.02f, 0.066f, -0.075f), 0.007f, 0.012f, copper);
-            Gen.Box(t, "Cap", new Vector3(0, 0.0645f, -0.045f), new Vector3(0.087f, 0.003f, 0.072f), darkMetal);
+            var tower = ModelKit.Place("cooler", t, new Vector3(0, 0, -0.045f), CoolerOrientation, new Vector3(0.12f, 0.125f, 0.075f), "Heatsink", true,
+                "spin_cooler", "spin_cooler.001", "coolerfan_base");
+            if (tower == null)
+            {
+                var fins = Gen.Mat(Color.white, 1f, 0.5f, 0f, Gen.Grill(256, Gen.Hex(0xb5bcc4), Gen.Hex(0x3b4047)));
+                Gen.Box(t, "Fins", new Vector3(0, 0, -0.045f), new Vector3(0.085f, 0.125f, 0.07f), fins);
+                for (int i = 0; i < 4; i++)
+                    Gen.Cyl(t, "Pipe" + i, new Vector3(-0.03f + i * 0.02f, 0.066f, -0.075f), 0.007f, 0.012f, copper);
+                Gen.Box(t, "Cap", new Vector3(0, 0.0645f, -0.045f), new Vector3(0.087f, 0.003f, 0.072f), darkMetal);
+            }
             Col(t, new Vector3(0, 0, -0.045f), new Vector3(0.09f, 0.13f, 0.075f));
 
             var fanPart = Part(PartId.CpuFan, t, "CpuFan", new Vector3(0, 0, 0.0025f));
@@ -353,6 +463,8 @@ namespace Taller
             pasteRenderer = paste.GetComponent<Renderer>();
             Gen.NoHighlight(paste);
         }
+
+        public static Quaternion CoolerOrientation = Quaternion.Euler(0, -90, 0);
 
         void BuildRam()
         {
@@ -380,6 +492,7 @@ namespace Taller
             var s = new GameObject("Stick" + index).transform;
             s.SetParent(parent, false);
             s.localPosition = pos;
+            if (ModelKit.Place("ram", s, Vector3.zero, Quaternion.Euler(0, 90, 0), new Vector3(0.0075f, 0.133f, 0.034f), "Model") != null) return s;
             Gen.Box(s, "Pcb", Vector3.zero, new Vector3(0.0016f, 0.131f, 0.034f), ramPcb);
             Gen.Box(s, "Pins", new Vector3(0, -0.0645f, 0), new Vector3(0.0018f, 0.004f, 0.032f), gold);
             var sp = Gen.Mat(Gen.Hex(0x3a3f48), 0.9f, 0.5f);
@@ -403,7 +516,7 @@ namespace Taller
             {
                 float x = -0.07f + i * 0.14f;
                 BuildFan(t, "GpuFan" + i, new Vector3(x, 0, 0.0105f), Quaternion.identity, 0.095f, true,
-                    () => sim.dustGpu, () => sim.running, 1100f);
+                    () => sim.dustGpu, () => sim.running, 1100f, false);
             }
             Col(t, Vector3.zero, new Vector3(0.28f, 0.115f, 0.05f));
             // GPU video ports on the rear bracket.
@@ -609,6 +722,7 @@ namespace Taller
             ledBlock.SetColor(Gen.BaseColorId, ledColor);
             powerLed.GetComponent<Renderer>().SetPropertyBlock(ledBlock);
 
+            UpdateHotspots(time);
             UpdateMonitor(dt);
         }
 

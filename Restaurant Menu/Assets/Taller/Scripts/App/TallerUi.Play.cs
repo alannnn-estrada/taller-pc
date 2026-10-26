@@ -36,15 +36,17 @@ namespace Taller
             // top bar
             var menu = Btn(sf, "Menu", "", 40, Glass, Ink, 48, ShowPause, Icons.Menu);
             Place(menu.GetComponent<RectTransform>(), new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -20), new Vector2(96, 96));
-            var titleChip = Box(sf, "Title", Glass, UiKit.Rounded, 48);
+            var titleChip = Box(sf, "Title", Glass, UiKit.Rounded, 30);
+            Sticker(titleChip.GetComponent<Image>(), 4f, 6f);
             Place(titleChip, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-30, -20), new Vector2(430, 96));
             VGroup(titleChip, 0, new RectOffset(30, 20, 10, 10), TextAnchor.MiddleLeft);
-            levelTag = Txt(titleChip, "NIVEL 1", 22, Teal, TextAnchor.MiddleLeft, Face.Mono);
+            levelTag = Txt(titleChip, "NIVEL 1", 22, Accent, TextAnchor.MiddleLeft, Face.Mono);
             levelTitle = Txt(titleChip, "", 32, Ink, TextAnchor.MiddleLeft, Face.Title);
-            scorePill = Box(sf, "Score", Glass, UiKit.Rounded, 48);
+            scorePill = Box(sf, "Score", Amber, UiKit.Rounded, 30);
+            Sticker(scorePill.GetComponent<Image>(), 4f, 6f);
             Place(scorePill, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-136, -20), new Vector2(208, 96));
             HGroup(scorePill, 10, new RectOffset(22, 22, 0, 0), TextAnchor.MiddleCenter);
-            Icon(scorePill, Icons.Star, Amber, 44);
+            Sticker(Icon(scorePill, Icons.Star, Chalk, 46), 3f, 0f);
             scoreText = Txt(scorePill, "100", 40, Ink, TextAnchor.MiddleCenter, Face.Mono);
             var ar = Btn(sf, "Mode", "", 40, Glass, Ink, 48, () => app.ToggleMode(), Icons.Cube);
             Place(ar.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-24, -20), new Vector2(96, 96));
@@ -55,7 +57,8 @@ namespace Taller
             Place(chipsRow, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -132), new Vector2(1040, 64));
             HGroup(chipsRow, 10, null, TextAnchor.MiddleCenter);
 
-            tempBar = Box(sf, "Temp", Glass, UiKit.Rounded, 30);
+            tempBar = Box(sf, "Temp", Glass, UiKit.Rounded, 28);
+            Sticker(tempBar.GetComponent<Image>(), 4f, 6f);
             Place(tempBar, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -208), new Vector2(720, 60));
             Txt(tempBar, "CPU", 24, Muted, TextAnchor.MiddleLeft, Face.Mono).rectTransform.offsetMin = new Vector2(24, 0);
             Fill((RectTransform)tempBar.GetChild(0), Vector2.zero, Vector2.one, new Vector2(24, 0), new Vector2(-24, 0));
@@ -71,7 +74,8 @@ namespace Taller
             tempBar.gameObject.SetActive(false);
 
             // AR banner
-            arBanner = Box(sf, "ArBanner", Glass, UiKit.Rounded, 44);
+            arBanner = Box(sf, "ArBanner", Glass, UiKit.Rounded, 36);
+            Sticker(arBanner.GetComponent<Image>(), 5f, 10f);
             Place(arBanner, new Vector2(0.5f, 0.55f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(880, 250));
             VGroup(arBanner, 10, new RectOffset(40, 40, 30, 30), TextAnchor.MiddleCenter);
             Txt(arBanner, "Apunta la cámara al marcador", 44, Ink, TextAnchor.MiddleCenter, Face.Title);
@@ -84,26 +88,28 @@ namespace Taller
             dock.anchorMin = new Vector2(0, 0);
             dock.anchorMax = new Vector2(1, 0);
             dock.pivot = new Vector2(0.5f, 0);
-            var dockBg = Box(dock, "Bg", Glass, UiKit.Rounded, 56);
+            var dockBg = Box(dock, "Bg", Wall, UiKit.Rounded, 40);
+            Sticker(dockBg.GetComponent<Image>(), 5f, 0f);
             Stretch(dockBg);
             dockBg.offsetMin = new Vector2(0, -80);
             var row = Node("Row", dock);
             Stretch(row);
             HGroup(row, 16, new RectOffset(28, 28, 26, 24), TextAnchor.MiddleCenter, true);
-            var hint = Btn(row, "Hint", "Pista", 34, PanelHi, Amber, 44, OnHint, Icons.Bulb);
+            var hint = Btn(row, "Hint", "Pista", 36, Amber, Ink, 32, OnHint, Icons.Bulb);
             Le(hint.gameObject, -1, -1, 1);
-            hintCostText = Txt(hint.GetComponent<RectTransform>(), "", 22, Muted, TextAnchor.LowerCenter, Face.Mono);
+            hintCostText = Txt(hint.GetComponent<RectTransform>(), "", 20, Ink, TextAnchor.LowerCenter, Face.Mono);
             Stretch(hintCostText.rectTransform);
             hintCostText.rectTransform.offsetMin = new Vector2(0, 6);
-            var goals = Btn(row, "Goals", "Objetivos", 34, PanelHi, Ink, 44, ShowObjectives, Icons.List);
+            var goals = Btn(row, "Goals", "Objetivos", 36, Panel, Ink, 32, ShowObjectives, Icons.List);
             Le(goals.gameObject, -1, -1, 1);
-            powerButton = Btn(row, "Power", "Encender", 36, Teal, Navy, 44, OnPower, Icons.Power, Face.Title);
+            powerButton = Btn(row, "Power", "ENCENDER", 34, Accent, Chalk, 32, OnPower, Icons.Power, Face.Title);
             Le(powerButton.gameObject, -1, -1, 1.5f);
             powerIcon = powerButton.GetComponentsInChildren<Image>().Skip(1).First();
             powerLabel = powerButton.GetComponentInChildren<Text>();
 
             // part sheet
-            sheet = Box(s.rt, "Sheet", Glass, UiKit.Rounded, 52);
+            sheet = Box(s.rt, "Sheet", Glass, UiKit.Rounded, 36);
+            Sticker(sheet.GetComponent<Image>(), 5f, 10f);
             sheet.anchorMin = new Vector2(0, 0);
             sheet.anchorMax = new Vector2(1, 0);
             sheet.pivot = new Vector2(0.5f, 0);
@@ -118,14 +124,15 @@ namespace Taller
 
         void BuildToastLayer()
         {
-            toast = Box(safe, "Toast", Glass, UiKit.Rounded, 40);
-            Place(toast, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -290), new Vector2(940, 0));
+            toast = Box(safe, "Toast", Glass, UiKit.Rounded, 30);
+            Sticker(toast.GetComponent<Image>(), 5f, 8f);
+            Place(toast, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -310), new Vector2(940, 0));
             toast.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             VGroup(toast, 0, new RectOffset(54, 36, 26, 28), TextAnchor.MiddleLeft);
             toastGroup = toast.gameObject.AddComponent<CanvasGroup>();
             toastGroup.alpha = 0f;
             toastGroup.blocksRaycasts = false;
-            var bar = Box(toast, "Bar", Teal, UiKit.Rounded, 8);
+            var bar = Box(toast, "Bar", Accent, UiKit.Rounded, 8);
             bar.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
             bar.anchorMin = new Vector2(0, 0);
             bar.anchorMax = new Vector2(0, 1);
@@ -135,8 +142,9 @@ namespace Taller
             toastBar = bar.GetComponent<Image>();
             toastText = Txt(toast, "", 34, Ink, TextAnchor.MiddleLeft, Face.BodyBold);
 
-            bootCard = Box(safe, "BootCard", Glass, UiKit.Rounded, 44);
-            Place(bootCard, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -290), new Vector2(940, 0));
+            bootCard = Box(safe, "BootCard", Glass, UiKit.Rounded, 34);
+            Sticker(bootCard.GetComponent<Image>(), 5f, 10f);
+            Place(bootCard, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -310), new Vector2(940, 0));
             bootCard.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             bootGroup = bootCard.gameObject.AddComponent<CanvasGroup>();
             bootGroup.alpha = 0f;
@@ -175,15 +183,15 @@ namespace Taller
             }
             else scoreText.text = session.score.ToString();
 
-            arIcon.color = app.rig.Mode == ViewMode.Ar ? Teal : Ink;
+            arIcon.color = app.rig.Mode == ViewMode.Ar ? Accent : Ink;
             arBanner.gameObject.SetActive(app.rig.Mode == ViewMode.Ar && !app.rig.Tracked);
             if (arBanner.gameObject.activeSelf && app.rig.ArError != null)
                 arText.text = "No se pudo iniciar la cámara AR (" + app.rig.ArError + "). Revisa el permiso de cámara.";
 
             BuildChips(sim);
             tempBar.gameObject.SetActive(sim.running);
-            powerLabel.text = sim.running ? "Apagar" : "Encender";
-            powerIcon.color = Navy;
+            powerLabel.text = sim.running ? "APAGAR" : "ENCENDER";
+            powerIcon.color = Chalk;
             hintCostText.text = session.hintsUsed >= app.level.hints.Length ? "sin pistas" : "-" + Session.HintCost[session.hintsUsed] + " pts";
             BuildSheet();
         }
@@ -210,8 +218,8 @@ namespace Taller
             Clear(chipsRow);
             Chip(sim.wallPlugged ? "Con corriente" : "Sin corriente", sim.wallPlugged ? Red : Green);
             Chip(sim.grounded ? "Sin estática" : "Con estática", sim.grounded ? Green : Amber);
-            Chip(sim.panelOpen ? "Panel abierto" : "Panel cerrado", sim.panelOpen ? Hex(0x4A78C2) : Muted);
-            Chip(sim.running ? "Encendida" : "Apagada", sim.running ? Teal : Muted);
+            Chip(sim.panelOpen ? "Panel abierto" : "Panel cerrado", sim.panelOpen ? Blue : Muted);
+            Chip(sim.running ? "Encendida" : "Apagada", sim.running ? Accent : Muted);
         }
 
         void Chip(string text, Color dot)
@@ -219,7 +227,7 @@ namespace Taller
             var chip = Pill(chipsRow, "Chip", Glass);
             chip.GetComponent<HorizontalLayoutGroup>().padding = new RectOffset(20, 22, 8, 8);
             chip.GetComponent<HorizontalLayoutGroup>().spacing = 10;
-            Le(Box(chip, "Dot", dot, UiKit.Circle).gameObject, 18, 18);
+            Le(Sticker(Box(chip, "Dot", dot, UiKit.Circle).GetComponent<Image>(), 2.5f, 0f).gameObject, 22, 22);
             Le(Txt(chip, text, 26, Ink, TextAnchor.MiddleCenter, Face.BodyBold).gameObject, -1, -1, 0);
         }
 
@@ -235,7 +243,7 @@ namespace Taller
                 var row = Node("Empty", sheetContent);
                 Le(row.gameObject, -1, 110);
                 HGroup(row, 22, null, TextAnchor.MiddleLeft);
-                Icon(row, Icons.Eye, Teal, 56);
+                Icon(row, Icons.Eye, Accent, 56);
                 var t = Txt(row, session.sim.panelOpen
                     ? "Toca una pieza del interior para revisarla o repararla."
                     : "Toca una pieza de la PC. Para llegar al interior, quita el panel lateral.", 32, Muted, TextAnchor.MiddleLeft);
@@ -279,7 +287,7 @@ namespace Taller
         void ActionButton(Transform row, ActionOption opt)
         {
             bool primary = opt.primary && opt.enabled;
-            Color bg = !opt.enabled ? WithAlpha(Line, 0.55f) : primary ? Teal : PanelHi;
+            Color bg = !opt.enabled ? WithAlpha(Line, 0.55f) : primary ? Accent : PanelHi;
             Color fg = !opt.enabled ? Muted : primary ? Navy : Ink;
             string label = opt.enabled || string.IsNullOrEmpty(opt.note) ? opt.label : opt.label + "\n<size=22>" + opt.note + "</size>";
             var icon = opt.id == ActionId.Inspect ? Icons.Eye : null;
@@ -313,7 +321,8 @@ namespace Taller
 
         IEnumerator FloatDelta(int delta)
         {
-            var t = Txt(safe, delta.ToString(), 56, delta < 0 ? Red : Green, TextAnchor.MiddleCenter, Face.Mono);
+            var t = Txt(safe, delta.ToString(), 64, delta < 0 ? Red : Green, TextAnchor.MiddleCenter, Face.Mono);
+            Outlined(t, Navy, 4f);
             Place(t.rectTransform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-170, -130), new Vector2(200, 70));
             var g = t.gameObject.AddComponent<CanvasGroup>();
             for (float e = 0; e < 1.1f; e += Time.unscaledDeltaTime)
@@ -340,10 +349,10 @@ namespace Taller
             {
                 ShowModal(card =>
                 {
-                    Txt(card, "PISTA " + app.session.hintsUsed + " DE " + app.level.hints.Length, 26, Amber, TextAnchor.MiddleLeft, Face.Mono);
+                    Txt(card, "PISTA " + app.session.hintsUsed + " DE " + app.level.hints.Length, 26, Accent, TextAnchor.MiddleLeft, Face.Mono);
                     Txt(card, text, 40, Ink, TextAnchor.UpperLeft);
                     Txt(card, "−" + cost + " puntos", 28, Muted, TextAnchor.MiddleLeft, Face.Mono);
-                    var ok = Btn(card, "Ok", "Entendido", 38, Teal, Navy, 40, CloseModal, null, Face.Title);
+                    var ok = Btn(card, "Ok", "Entendido", 38, Accent, Navy, 40, CloseModal, null, Face.Title);
                     Le(ok.gameObject, -1, 112);
                 });
             }
@@ -365,7 +374,7 @@ namespace Taller
         {
             bootCard.gameObject.SetActive(false);
             toastGroup.alpha = 0f;
-            StartCoroutine(UiAnim.Slide(toast, new Vector2(0, -190), new Vector2(0, -250), 0.3f));
+            StartCoroutine(UiAnim.Slide(toast, new Vector2(0, -250), new Vector2(0, -310), 0.3f));
             yield return UiAnim.Fade(toastGroup, 1f, 0.2f);
             yield return new WaitForSecondsRealtime(hold);
             yield return UiAnim.Fade(toastGroup, 0f, 0.35f);
@@ -386,7 +395,7 @@ namespace Taller
             bootCard.gameObject.SetActive(true);
             Clear(bootCard);
             VGroupOnce(bootCard);
-            Color tone = info.Good ? Green : info.kind == BootKind.NoSignal || info.kind == BootKind.OkSingleChannel || info.kind == BootKind.OkHot ? Amber : Red;
+            Color tone = info.Good ? Green : info.kind == BootKind.NoSignal || info.kind == BootKind.OkSingleChannel || info.kind == BootKind.OkHot ? Hex(0xC27A00) : Red;
             string title = info.kind switch
             {
                 BootKind.Ok => "Arranque correcto",

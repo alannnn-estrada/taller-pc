@@ -67,6 +67,7 @@ namespace Taller
         void Go(AppScreen s)
         {
             screen = s;
+            if (s != AppScreen.Play && rig.Mode == ViewMode.Ar) rig.SetMode(ViewMode.Table);
             Changed?.Invoke();
         }
 
@@ -74,9 +75,12 @@ namespace Taller
         {
             session = null;
             selected = null;
+            if (rig.Mode == ViewMode.Ar) rig.SetMode(ViewMode.Table);
             pc.gameObject.SetActive(true);
             pc.Build(new PcSim());
+            pc.hotspotsOn = false;
             rig.Showcase();
+            rig.SheetFraction = 0.1f;
             Go(AppScreen.Home);
         }
 
@@ -94,7 +98,8 @@ namespace Taller
             selected = null;
             bootedOnce = false;
             rig.autoOrbit = false;
-            pc.gameObject.SetActive(true);
+            pc.gameObject.SetActive(rig.Mode == ViewMode.Table || rig.EverTracked);
+            pc.hotspotsOn = true;
             pc.Build(session.sim);
             rig.Focus(null);
             audio.Play("click");

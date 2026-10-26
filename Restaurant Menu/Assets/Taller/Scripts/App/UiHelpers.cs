@@ -10,17 +10,22 @@ namespace Taller
     /// <summary>Small toolkit for building uGUI in code: palette, fonts, boxes, text, buttons and layout shortcuts.</summary>
     public static class UiH
     {
-        public static readonly Color Navy = Hex(0x0B1424);
-        public static readonly Color Panel = Hex(0x15233A);
-        public static readonly Color PanelHi = Hex(0x1E3252);
-        public static readonly Color Line = Hex(0x2C436B);
-        public static readonly Color Teal = Hex(0x19B5A5);
-        public static readonly Color Amber = Hex(0xFFB020);
-        public static readonly Color Red = Hex(0xE5484D);
-        public static readonly Color Green = Hex(0x30A46C);
-        public static readonly Color Ink = Hex(0xF4F6F8);
-        public static readonly Color Muted = Hex(0x93A6C2);
-        public static readonly Color Glass = new Color(0.07f, 0.12f, 0.2f, 0.9f);
+        // Workshop palette: warm paper and ink with safety orange, in the spirit of tactile sticker-style game UIs.
+        public static readonly Color Navy = Hex(0x1E1B18);   // ink: outlines, shadows and text on bright buttons
+        public static readonly Color Wall = Hex(0x2D4F55);   // workshop wall behind the 3D scene
+        public static readonly Color Panel = Hex(0xF4EBD8);  // paper
+        public static readonly Color PanelHi = Hex(0xE6D8B8); // folded paper
+        public static readonly Color Line = Hex(0xC9BA97);   // sand: tracks and inactive dots
+        public static readonly Color Accent = Hex(0xF26B1D);   // accent: safety orange
+        public static readonly Color Amber = Hex(0xFFC23D);  // marker yellow
+        public static readonly Color Red = Hex(0xD6403A);
+        public static readonly Color Green = Hex(0x3FA66A);
+        public static readonly Color Blue = Hex(0x2F7FA3);
+        public static readonly Color Ink = Hex(0x1E1B18);    // text on paper
+        public static readonly Color Muted = Hex(0x6E6354);
+        public static readonly Color Chalk = Hex(0xFFF8E8);  // text on dark or colored areas
+        public static readonly Color Glass = Panel;
+        public const float Stroke = 5f;
 
         static Font title, body, bodyBold, mono;
 
@@ -33,15 +38,15 @@ namespace Taller
             Tone.Good => Green,
             Tone.Warn => Amber,
             Tone.Bad => Red,
-            _ => Hex(0x4A78C2),
+            _ => Blue,
         };
 
         static Font F(Face face)
         {
-            title ??= Resources.Load<Font>("Fonts/SpaceGrotesk-Bold");
-            body ??= Resources.Load<Font>("Fonts/DMSans-Regular");
-            bodyBold ??= Resources.Load<Font>("Fonts/DMSans-Bold");
-            mono ??= Resources.Load<Font>("Fonts/JetBrainsMono-Bold");
+            title ??= Resources.Load<Font>("Fonts/BowlbyOne-Regular");
+            body ??= Resources.Load<Font>("Fonts/BarlowCondensed-Medium");
+            bodyBold ??= Resources.Load<Font>("Fonts/BarlowCondensed-Bold");
+            mono ??= Resources.Load<Font>("Fonts/SpaceMono-Bold");
             return face switch { Face.Title => title, Face.BodyBold => bodyBold, Face.Mono => mono, _ => body };
         }
 
@@ -74,6 +79,41 @@ namespace Taller
             return (RectTransform)go.transform;
         }
 
+        /// <summary>Hard ink outline and offset shadow: the sticker look.</summary>
+        public static T Sticker<T>(T target, float stroke = Stroke, float drop = 8f) where T : Component
+        {
+            var g = target.GetComponent<Graphic>();
+            if (g == null) return target;
+            var o = g.gameObject.AddComponent<Outline>();
+            o.effectColor = Navy;
+            o.effectDistance = new Vector2(stroke, stroke);
+            o.useGraphicAlpha = false;
+            if (drop > 0f)
+            {
+                var sh = g.gameObject.AddComponent<Shadow>();
+                sh.effectColor = Navy;
+                sh.effectDistance = new Vector2(0f, -drop);
+                sh.useGraphicAlpha = false;
+            }
+            return target;
+        }
+
+        public static Text Outlined(Text t, Color outline, float d = 4f, float drop = 0f)
+        {
+            var o = t.gameObject.AddComponent<Outline>();
+            o.effectColor = outline;
+            o.effectDistance = new Vector2(d, d);
+            o.useGraphicAlpha = false;
+            if (drop > 0f)
+            {
+                var sh = t.gameObject.AddComponent<Shadow>();
+                sh.effectColor = outline;
+                sh.effectDistance = new Vector2(0f, -drop);
+                sh.useGraphicAlpha = false;
+            }
+            return t;
+        }
+
         public static Image Icon(Transform parent, Sprite sprite, Color color, float size)
         {
             var rt = Box(parent, "Icon", color, sprite);
@@ -90,7 +130,7 @@ namespace Taller
             var t = go.GetComponent<Text>();
             t.font = F(face);
             t.text = text;
-            t.fontSize = size;
+            t.fontSize = Mathf.RoundToInt(size * (face == Face.Title ? 0.92f : face == Face.Mono ? 1.0f : 1.2f));
             t.fontStyle = FontStyle.Normal;
             t.color = color;
             t.alignment = anchor;
@@ -111,6 +151,7 @@ namespace Taller
             b.transition = Selectable.Transition.None;
             if (click != null) b.onClick.AddListener(click);
             rt.gameObject.AddComponent<PressScale>();
+            if (bg.a > 0.1f) Sticker(img);
             var row = rt;
             if (icon != null && !string.IsNullOrEmpty(label))
             {
@@ -140,6 +181,7 @@ namespace Taller
         public static RectTransform Pill(Transform parent, string name, Color bg, float radius = 32)
         {
             var rt = Box(parent, name, bg, UiKit.Rounded, radius);
+            Sticker(rt.GetComponent<Image>(), 4f, 5f);
             var h = rt.gameObject.AddComponent<HorizontalLayoutGroup>();
             h.childAlignment = TextAnchor.MiddleCenter;
             h.padding = new RectOffset(26, 26, 10, 10);

@@ -110,7 +110,7 @@ namespace Taller
             go.transform.SetParent(parent, false);
             go.transform.localPosition = pos;
             go.transform.localRotation = rot ?? Quaternion.Euler(0, 180, 0);
-            var font = Resources.Load<Font>("Fonts/SpaceGrotesk-Bold");
+            var font = Resources.Load<Font>("Fonts/BarlowCondensed-Bold");
             var tm = go.GetComponent<TextMesh>();
             tm.font = font;
             tm.text = text;

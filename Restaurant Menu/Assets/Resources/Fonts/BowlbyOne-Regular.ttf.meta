@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 398f388a8847a264f9bf21954008760b
+guid: 017d2e0f3d476bf4ebc2f5d9402547b2
 TrueTypeFontImporter:
   externalObjects: {}
   serializedVersion: 4
@@ -9,7 +9,7 @@ TrueTypeFontImporter:
   characterPadding: 1
   includeFontData: 1
   fontNames:
-  - JetBrains Mono
+  - Bowlby One
   fallbackFontReferences: []
   customCharacters: 
   fontRenderingMode: 0

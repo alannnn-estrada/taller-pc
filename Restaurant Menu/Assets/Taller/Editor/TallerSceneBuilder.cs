@@ -31,7 +31,7 @@ public static class TallerSceneBuilder
         var tableGo = new GameObject("Table Camera", typeof(Camera));
         var table = tableGo.GetComponent<Camera>();
         table.clearFlags = CameraClearFlags.SolidColor;
-        table.backgroundColor = new Color(0.055f, 0.09f, 0.15f);
+        table.backgroundColor = new Color(0.176f, 0.31f, 0.333f);
         table.fieldOfView = 34f;
         table.nearClipPlane = 0.02f;
         table.farClipPlane = 30f;
@@ -48,7 +48,7 @@ public static class TallerSceneBuilder
         var fl = fill.GetComponent<Light>();
         fl.type = LightType.Directional;
         fl.intensity = 0.55f;
-        fl.color = new Color(0.55f, 0.75f, 1f);
+        fl.color = new Color(0.75f, 0.88f, 0.9f);
         fl.shadows = LightShadows.None;
         fill.transform.rotation = Quaternion.Euler(20f, 145f, 0f);
 
@@ -94,8 +94,8 @@ public static class TallerSceneBuilder
             AssetDatabase.CreateAsset(mat, SkyPath);
         }
         mat.SetFloat("_SunDisk", 0f);
-        mat.SetColor("_SkyTint", new Color(0.55f, 0.65f, 0.8f));
-        mat.SetColor("_GroundColor", new Color(0.22f, 0.24f, 0.3f));
+        mat.SetColor("_SkyTint", new Color(0.72f, 0.7f, 0.62f));
+        mat.SetColor("_GroundColor", new Color(0.32f, 0.27f, 0.22f));
         mat.SetFloat("_Exposure", 1.05f);
         mat.SetFloat("_AtmosphereThickness", 0.9f);
         EditorUtility.SetDirty(mat);

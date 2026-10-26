@@ -28,7 +28,8 @@ namespace Taller
             modalGroup.alpha = 0f;
             modalGroup.blocksRaycasts = false;
 
-            modalCard = Box(modalRoot, "Card", Panel, UiKit.Rounded, 56);
+            modalCard = Box(modalRoot, "Card", Panel, UiKit.Rounded, 36);
+            Sticker(modalCard.GetComponent<Image>(), 5f, 12f);
             modalCard.GetComponent<Image>().raycastTarget = true;
             modalCard.anchorMin = modalCard.anchorMax = new Vector2(0.5f, 0.5f);
             modalCard.pivot = new Vector2(0.5f, 0.5f);
@@ -87,9 +88,9 @@ namespace Taller
             {
                 var (title, body, icon) = Pages[page];
                 var sprite = icon == 0 ? Icons.Eye : icon == 1 ? Icons.Shield : Icons.Bulb;
-                var badge = Box(card, "Badge", WithAlpha(Teal, 0.18f), UiKit.Circle);
+                var badge = Box(card, "Badge", WithAlpha(Accent, 0.18f), UiKit.Circle);
                 Le(badge.gameObject, 170, 170);
-                var ic = Icon(badge, sprite, Teal, 90);
+                var ic = Icon(badge, sprite, Accent, 90);
                 ic.rectTransform.anchorMin = ic.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
                 ic.rectTransform.sizeDelta = new Vector2(90, 90);
                 var hold = Node("Holder", card);
@@ -104,9 +105,9 @@ namespace Taller
                 var dots = Node("Dots", card);
                 Le(dots.gameObject, -1, 30);
                 HGroup(dots, 14, null, TextAnchor.MiddleCenter);
-                for (int i = 0; i < Pages.Length; i++) Le(Box(dots, "Dot", i == page ? Teal : Line, UiKit.Circle).gameObject, 18, 18);
+                for (int i = 0; i < Pages.Length; i++) Le(Box(dots, "Dot", i == page ? Accent : Line, UiKit.Circle).gameObject, 18, 18);
                 bool last = page == Pages.Length - 1;
-                var next = Btn(card, "Next", last ? "¡A jugar!" : "Siguiente", 42, Teal, Navy, 44, () =>
+                var next = Btn(card, "Next", last ? "¡A jugar!" : "Siguiente", 42, Accent, Navy, 44, () =>
                 {
                     if (last) { app.MarkTutorialSeen(); CloseModal(); }
                     else ShowTutorial(page + 1);
@@ -120,20 +121,37 @@ namespace Taller
             });
         }
 
+        // ---- credits ----
+
+        void ShowCredits()
+        {
+            ShowModal(card =>
+            {
+                Txt(card, "CRÉDITOS", 60, Ink, TextAnchor.MiddleCenter, Face.Title);
+                Txt(card, "MODELOS 3D · CC BY 4.0 · SKETCHFAB", 22, Accent, TextAnchor.MiddleLeft, Face.Mono);
+                Txt(card, "«RAM Corsair Vengeance LPX» de supahot\n«Noctua fan» de BlackCube\n«Noctua NH-D15 CPU cooler» de SzaBa", 36, Ink, TextAnchor.UpperLeft);
+                Txt(card, "TIPOGRAFÍAS · SIL OFL", 22, Accent, TextAnchor.MiddleLeft, Face.Mono);
+                Txt(card, "Bowlby One, Barlow Condensed y Space Mono (Google Fonts).", 36, Ink, TextAnchor.UpperLeft);
+                Txt(card, "El resto de piezas, sonidos e iconos se generan en código.", 32, Muted, TextAnchor.UpperLeft);
+                var close = Btn(card, "Close", "Cerrar", 38, Accent, Chalk, 32, CloseModal, null, Face.Title);
+                Le(close.gameObject, -1, 112);
+            });
+        }
+
         // ---- pause and objectives ----
 
         void ShowPause()
         {
             ShowModal(card =>
             {
-                Txt(card, "Pausa", 60, Ink, TextAnchor.MiddleCenter, Face.Title);
-                var resume = Btn(card, "Resume", "Continuar", 42, Teal, Navy, 44, CloseModal, Icons.Play, Face.Title);
+                Txt(card, "PAUSA", 64, Ink, TextAnchor.MiddleCenter, Face.Title);
+                var resume = Btn(card, "Resume", "CONTINUAR", 40, Accent, Chalk, 32, CloseModal, Icons.Play, Face.Title);
                 Le(resume.gameObject, -1, 120);
-                var restart = Btn(card, "Restart", "Reiniciar caso", 38, PanelHi, Ink, 44, () => { CloseModal(); app.Retry(); }, Icons.Refresh);
+                var restart = Btn(card, "Restart", "Reiniciar caso", 38, PanelHi, Ink, 32, () => { CloseModal(); app.Retry(); }, Icons.Refresh);
                 Le(restart.gameObject, -1, 110);
-                var sound = Btn(card, "Sound", app.audio.enabledSounds ? "Sonido activado" : "Sonido apagado", 36, PanelHi, Ink, 44, () => { app.ToggleSound(); ShowPause(); }, app.audio.enabledSounds ? Icons.Sound : Icons.Mute);
+                var sound = Btn(card, "Sound", app.audio.enabledSounds ? "Sonido activado" : "Sonido apagado", 36, PanelHi, Ink, 32, () => { app.ToggleSound(); ShowPause(); }, app.audio.enabledSounds ? Icons.Sound : Icons.Mute);
                 Le(sound.gameObject, -1, 110);
-                var quit = Btn(card, "Quit", "Salir al menú", 38, PanelHi, Red, 44, () => { CloseModal(); app.ShowLevels(); });
+                var quit = Btn(card, "Quit", "Salir al menú", 38, PanelHi, Red, 32, () => { CloseModal(); app.ShowLevels(); });
                 Le(quit.gameObject, -1, 110);
             });
         }
@@ -144,7 +162,7 @@ namespace Taller
             var session = app.session;
             ShowModal(card =>
             {
-                Txt(card, "CASO " + level.number, 26, Teal, TextAnchor.MiddleLeft, Face.Mono);
+                Txt(card, "CASO " + level.number, 26, Accent, TextAnchor.MiddleLeft, Face.Mono);
                 Txt(card, level.title, 54, Ink, TextAnchor.MiddleLeft, Face.Title);
                 Txt(card, level.goal, 34, Muted, TextAnchor.UpperLeft);
                 Txt(card, "SUGERENCIAS", 24, Amber, TextAnchor.MiddleLeft, Face.Mono);
@@ -162,7 +180,7 @@ namespace Taller
                     Txt(card, "PISTAS USADAS", 24, Amber, TextAnchor.MiddleLeft, Face.Mono);
                     for (int i = 0; i < session.hintsUsed; i++) Txt(card, (i + 1) + ". " + level.hints[i], 30, Muted, TextAnchor.UpperLeft);
                 }
-                var close = Btn(card, "Close", "Cerrar", 38, Teal, Navy, 44, CloseModal, null, Face.Title);
+                var close = Btn(card, "Close", "Cerrar", 38, Accent, Navy, 44, CloseModal, null, Face.Title);
                 Le(close.gameObject, -1, 112);
             });
         }
@@ -205,7 +223,7 @@ namespace Taller
         void BuildResult()
         {
             var s = NewScreen(AppScreen.Result, canvasRt);
-            var bg = Box(s.rt, "Bg", Navy);
+            var bg = Box(s.rt, "Bg", Wall);
             Stretch(bg);
             confetti = Node("Confetti", s.rt);
             Stretch(confetti);
@@ -225,9 +243,9 @@ namespace Taller
             Clear(confetti);
             var l = app.level;
 
-            Txt(resultBody, "¡CASO RESUELTO!", 30, Teal, TextAnchor.MiddleCenter, Face.Mono);
-            Txt(resultBody, l.title, 74, Ink, TextAnchor.MiddleCenter, Face.Title);
-            Txt(resultBody, l.customerName + " ya puede usar su PC.", 36, Muted, TextAnchor.MiddleCenter);
+            Outlined(Txt(resultBody, "¡CASO RESUELTO!", 32, Amber, TextAnchor.MiddleCenter, Face.Mono), Navy, 3f);
+            Outlined(Txt(resultBody, l.title, 78, Chalk, TextAnchor.MiddleCenter, Face.Title), Navy, 6f, 8f);
+            Outlined(Txt(resultBody, l.customerName + " ya puede usar su PC.", 38, Chalk, TextAnchor.MiddleCenter, Face.BodyBold), Navy, 3f);
 
             var starsRow = Node("Stars", resultBody);
             Le(starsRow.gameObject, -1, 190);
@@ -236,37 +254,43 @@ namespace Taller
             for (int i = 0; i < 3; i++)
             {
                 var ic = Icon(starsRow, i < session.stars ? Icons.Star : Icons.StarRing, i < session.stars ? Amber : Line, 170);
+                if (i < session.stars) Sticker(ic, 6f, 8f);
                 ic.rectTransform.localScale = Vector3.zero;
                 icons.Add(ic.rectTransform);
             }
-            var score = Txt(resultBody, "0", 130, Ink, TextAnchor.MiddleCenter, Face.Mono);
-            Txt(resultBody, "PUNTOS", 26, Muted, TextAnchor.MiddleCenter, Face.Mono);
+            var score = Txt(resultBody, "0", 140, Chalk, TextAnchor.MiddleCenter, Face.Title);
+            Outlined(score, Navy, 7f, 10f);
+            Outlined(Txt(resultBody, "PUNTOS", 28, Chalk, TextAnchor.MiddleCenter, Face.Mono), Navy, 2.5f);
             StartCoroutine(ResultRoutine(icons, score, session));
 
-            var card = Box(resultBody, "Breakdown", Panel, UiKit.Rounded, 44);
+            var card = Box(resultBody, "Breakdown", Panel, UiKit.Rounded, 32);
+            Sticker(card.GetComponent<Image>(), 5f, 10f);
             VGroup(card, 12, new RectOffset(40, 40, 34, 36));
             Txt(card, "CÓMO TE FUE", 24, Amber, TextAnchor.MiddleLeft, Face.Mono);
             Line2(card, "Puntaje inicial", "+100", Green);
             foreach (var e in session.log) Line2(card, e.text, e.delta.ToString(), e.delta < 0 ? Red : Green);
             if (session.log.Count == 0) Txt(card, "Sin errores: ¡trabajo limpio!", 32, Green, TextAnchor.MiddleLeft, Face.BodyBold);
 
-            var learned = Box(resultBody, "Learned", Panel, UiKit.Rounded, 44);
+            var learned = Box(resultBody, "Learned", Panel, UiKit.Rounded, 32);
+            Sticker(learned.GetComponent<Image>(), 5f, 10f);
             VGroup(learned, 16, new RectOffset(40, 40, 34, 36));
-            Txt(learned, "LO QUE APRENDISTE", 24, Teal, TextAnchor.MiddleLeft, Face.Mono);
+            Txt(learned, "LO QUE APRENDISTE", 26, Accent, TextAnchor.MiddleLeft, Face.Mono);
             foreach (var point in l.learned)
             {
                 var row = Node("Row", learned);
                 HGroup(row, 18, null, TextAnchor.UpperLeft);
-                Icon(row, Icons.Check, Teal, 40);
+                Icon(row, Icons.Check, Accent, 40);
                 Le(Txt(row, point, 33, Ink, TextAnchor.UpperLeft).gameObject, -1, -1, 1);
             }
 
             bool hasNext = l.number < Levels.All.Length;
-            var next = Btn(resultBody, "Next", hasNext ? "Siguiente caso" : "Ver los casos", 46, Teal, Navy, 48, () => app.NextLevel(), Icons.Play, Face.Title);
+            var next = Btn(resultBody, "Next", hasNext ? "SIGUIENTE CASO" : "VER LOS CASOS", 44, Accent, Chalk, 40, () => app.NextLevel(), Icons.Play, Face.Title);
+            Outlined(next.GetComponentInChildren<Text>(), Navy, 3.5f);
             Le(next.gameObject, -1, 140);
-            var retry = Btn(resultBody, "Retry", "Repetir para mejorar", 36, PanelHi, Ink, 44, () => app.Retry(), Icons.Refresh);
+            var retry = Btn(resultBody, "Retry", "Repetir para mejorar", 38, Panel, Ink, 36, () => app.Retry(), Icons.Refresh);
             Le(retry.gameObject, -1, 110);
-            var menu = Btn(resultBody, "Menu", "Menú de casos", 34, Color.clear, Muted, 40, () => app.ShowLevels());
+            var menu = Btn(resultBody, "Menu", "Menú de casos", 36, Color.clear, Chalk, 36, () => app.ShowLevels());
+            Outlined(menu.GetComponentInChildren<Text>(), Navy, 3f);
             Le(menu.gameObject, -1, 90);
             StartCoroutine(ConfettiRoutine());
         }
@@ -294,7 +318,7 @@ namespace Taller
 
         IEnumerator ConfettiRoutine()
         {
-            var colors = new[] { Teal, Amber, Red, Hex(0x7B8CDE), Green, Ink };
+            var colors = new[] { Accent, Amber, Red, Hex(0x7B8CDE), Green, Ink };
             var pieces = new List<(RectTransform rt, float speed, float spin, float sway, float phase)>();
             for (int i = 0; i < 46; i++)
             {

@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: dc98d7549dc45f44b8a2c823dec0bdd5
+guid: 48e050d0e715c974d88424ef77adf64a
 TrueTypeFontImporter:
   externalObjects: {}
   serializedVersion: 4
@@ -9,7 +9,7 @@ TrueTypeFontImporter:
   characterPadding: 1
   includeFontData: 1
   fontNames:
-  - JetBrains Mono
+  - Space Mono
   fallbackFontReferences: []
   customCharacters: 
   fontRenderingMode: 0

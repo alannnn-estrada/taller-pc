@@ -162,26 +162,55 @@ namespace Taller
             for (int y = 0; y < 64; y++)
             {
                 float t = y / 63f;
-                tex.SetPixel(0, y, new Color(Navy.r, Navy.g, Navy.b, Mathf.Lerp(0.97f, 0.28f, Mathf.Pow(t, 0.8f))));
+                tex.SetPixel(0, y, new Color(Wall.r * 0.55f, Wall.g * 0.55f, Wall.b * 0.55f, Mathf.Lerp(0.92f, 0.0f, Mathf.Pow(t, 0.7f))));
             }
             tex.Apply();
             return gradient = Sprite.Create(tex, new Rect(0, 0, 1, 64), new Vector2(0.5f, 0.5f), 100f);
         }
 
+        static Sprite hazard;
+
+        /// <summary>Yellow and black diagonal warning stripes, tiled.</summary>
+        static Sprite Hazard()
+        {
+            if (hazard != null) return hazard;
+            const int N = 64;
+            var tex = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear };
+            for (int y = 0; y < N; y++)
+                for (int x = 0; x < N; x++)
+                    tex.SetPixel(x, y, ((x + y) % N) < N / 2 ? Amber : Navy);
+            tex.Apply();
+            return hazard = Sprite.Create(tex, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+        }
+
+        RectTransform HazardBar(Transform parent, float height)
+        {
+            var bar = Box(parent, "Hazard", Color.white, Hazard());
+            var img = bar.GetComponent<Image>();
+            img.type = Image.Type.Tiled;
+            img.pixelsPerUnitMultiplier = 100f / height * 0.5f;
+            var top = Box(bar, "Edge", Navy);
+            Fill(top, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -5), Vector2.zero);
+            var bottom = Box(bar, "Edge", Navy);
+            Fill(bottom, new Vector2(0, 0), new Vector2(1, 0), Vector2.zero, new Vector2(0, 5));
+            return bar;
+        }
+
         Button BackButton(Transform parent, UnityEngine.Events.UnityAction click)
         {
-            var b = Btn(parent, "Back", "", 40, Panel, Ink, 48, click, Icons.Back);
-            Place(b.GetComponent<RectTransform>(), new Vector2(0, 1), new Vector2(0, 1), new Vector2(32, -28), new Vector2(96, 96));
+            var b = Btn(parent, "Back", "", 40, Amber, Ink, 28, click, Icons.Back);
+            Place(b.GetComponent<RectTransform>(), new Vector2(0, 1), new Vector2(0, 1), new Vector2(36, -34), new Vector2(104, 104));
             return b;
         }
 
         RectTransform StarRow(Transform parent, int filled, float size)
         {
             var row = Node("Stars", parent);
-            HGroup(row, 6, null, TextAnchor.MiddleCenter);
+            HGroup(row, 4, null, TextAnchor.MiddleCenter);
             for (int i = 0; i < 3; i++)
             {
-                var icon = Icon(row, i < filled ? Icons.Star : Icons.StarRing, i < filled ? Amber : Muted, size);
+                var icon = Icon(row, i < filled ? Icons.Star : Icons.StarRing, i < filled ? Amber : Line, size);
+                if (i < filled) Sticker(icon, 3f, 0f);
                 icon.name = "Star" + i;
             }
             return row;
@@ -206,31 +235,50 @@ namespace Taller
             sf.offsetMin = sf.offsetMax = Vector2.zero;
 
             var head = Node("Head", sf);
-            Place(head, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -120), new Vector2(960, 560));
-            VGroup(head, 14, null, TextAnchor.UpperCenter);
-            Txt(head, "AR · TALLER DE REPARACIÓN", 30, Teal, TextAnchor.MiddleCenter, Face.Mono);
-            Txt(head, "Taller PC", 168, Ink, TextAnchor.MiddleCenter, Face.Title);
-            var sub = Txt(head, "Diagnostica y repara una computadora sin riesgo de romperla. Pierde el miedo a abrirla.", 40, Muted, TextAnchor.UpperCenter);
-            Le(sub.gameObject, -1, 130);
+            Place(head, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -90), new Vector2(980, 700));
+            VGroup(head, 0, null, TextAnchor.UpperCenter);
+            var tag = Pill(head, "Tag", Amber, 22);
+            tag.GetComponent<HorizontalLayoutGroup>().padding = new RectOffset(34, 34, 12, 14);
+            tag.localEulerAngles = new Vector3(0, 0, -2.5f);
+            Txt(tag, "TALLER DE REPARACIÓN · AR", 28, Ink, TextAnchor.MiddleCenter, Face.Mono);
+            var spaceA = Node("Gap", head);
+            Le(spaceA.gameObject, -1, 26);
+            var t1 = Txt(head, "TALLER", 210, Chalk, TextAnchor.MiddleCenter, Face.Title);
+            Outlined(t1, Navy, 9f, 14f);
+            Le(t1.gameObject, -1, 220);
+            t1.rectTransform.localEulerAngles = new Vector3(0, 0, 2f);
+            var t2 = Txt(head, "PC", 290, Accent, TextAnchor.MiddleCenter, Face.Title);
+            Outlined(t2, Navy, 10f, 16f);
+            Le(t2.gameObject, -1, 270);
+            t2.rectTransform.localEulerAngles = new Vector3(0, 0, -2f);
+            var sub = Txt(head, "Diagnostica y repara una compu sin miedo a romperla.", 44, Chalk, TextAnchor.UpperCenter, Face.BodyBold);
+            Outlined(sub, Navy, 3.5f);
+            Le(sub.gameObject, -1, 110);
+
+            var bar = HazardBar(sf, 46);
+            Fill(bar, new Vector2(0, 0), new Vector2(1, 0), new Vector2(-40, 600), new Vector2(40, 646));
 
             var foot = Node("Foot", sf);
-            Fill(foot, new Vector2(0, 0), new Vector2(1, 0), new Vector2(56, 60), new Vector2(-56, 560));
-            VGroup(foot, 22, null, TextAnchor.LowerCenter);
-            var play = Btn(foot, "Play", "Jugar", 56, Teal, Navy, 56, () => app.ShowLevels(), Icons.Play, Face.Title);
-            Le(play.gameObject, -1, 150);
-            var how = Btn(foot, "How", "Cómo se juega", 40, Panel, Ink, 52, () => ShowTutorial(), null, Face.BodyBold);
-            Le(how.gameObject, -1, 118);
+            Fill(foot, new Vector2(0, 0), new Vector2(1, 0), new Vector2(56, 50), new Vector2(-56, 570));
+            VGroup(foot, 26, null, TextAnchor.LowerCenter);
+            var play = Btn(foot, "Play", "JUGAR", 64, Accent, Chalk, 40, () => app.ShowLevels(), Icons.Play, Face.Title);
+            Outlined(play.GetComponentInChildren<Text>(), Navy, 4f);
+            Le(play.gameObject, -1, 170);
+            var how = Btn(foot, "How", "Cómo se juega", 40, Panel, Ink, 36, () => ShowTutorial(), null, Face.BodyBold);
+            Le(how.gameObject, -1, 120);
 
             var row = Node("Row", foot);
-            Le(row.gameObject, -1, 100);
-            HGroup(row, 18, null, TextAnchor.MiddleCenter);
+            Le(row.gameObject, -1, 104);
+            HGroup(row, 22, null, TextAnchor.MiddleCenter);
             var chip = Pill(row, "Stars", Panel);
-            Icon(chip, Icons.Star, Amber, 40);
+            Sticker(Icon(chip, Icons.Star, Amber, 44), 3f, 0f);
             starsChipText = Txt(chip, "0 / 18", 34, Ink, TextAnchor.MiddleCenter, Face.Mono);
-            var snd = Btn(row, "Sound", "", 40, Panel, Ink, 50, () => app.ToggleSound(), Icons.Sound);
-            Le(snd.gameObject, 100, 100);
+            var snd = Btn(row, "Sound", "", 40, Panel, Ink, 30, () => app.ToggleSound(), Icons.Sound);
+            Le(snd.gameObject, 104, 104);
             soundIcon = snd.GetComponentsInChildren<Image>().Last();
-            Txt(foot, "Proyecto escolar · Unity + Vuforia", 26, Muted, TextAnchor.MiddleCenter);
+            var credits = Btn(row, "Credits", "Créditos", 34, Panel, Ink, 30, ShowCredits);
+            Le(credits.gameObject, 230, 104);
+            Outlined(Txt(foot, "Proyecto escolar · Unity + Vuforia", 28, Chalk, TextAnchor.MiddleCenter), Navy, 2.5f);
         }
 
         void RefreshHome()
@@ -246,20 +294,22 @@ namespace Taller
         void BuildLevels()
         {
             var s = NewScreen(AppScreen.Levels, canvasRt);
-            var bg = Box(s.rt, "Bg", Navy);
+            var bg = Box(s.rt, "Bg", Wall);
             Stretch(bg);
             var sf = Node("Safe", s.rt);
             sf.anchorMin = safe.anchorMin;
             sf.anchorMax = safe.anchorMax;
             sf.offsetMin = sf.offsetMax = Vector2.zero;
             BackButton(sf, () => app.ShowHome());
-            var title = Txt(sf, "Casos del taller", 64, Ink, TextAnchor.MiddleLeft, Face.Title);
-            Place(title.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(150, -24), new Vector2(700, 104));
-            var sub = Txt(sf, "Cada cliente llega con un síntoma distinto.", 30, Muted, TextAnchor.MiddleLeft);
-            Place(sub.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(150, -108), new Vector2(800, 50));
+            var title = Txt(sf, "CASOS", 84, Chalk, TextAnchor.MiddleLeft, Face.Title);
+            Outlined(title, Navy, 6f, 8f);
+            Place(title.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(170, -22), new Vector2(700, 110));
+            var sub = Txt(sf, "Cada cliente llega con un síntoma distinto.", 36, Chalk, TextAnchor.MiddleLeft, Face.BodyBold);
+            Outlined(sub, Navy, 3f);
+            Place(sub.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(172, -118), new Vector2(800, 54));
 
-            var scroll = ScrollList(sf, "List", out levelList, 26, new RectOffset(32, 32, 20, 80));
-            Fill(scroll, Vector2.zero, Vector2.one, new Vector2(0, 0), new Vector2(0, -190));
+            var scroll = ScrollList(sf, "List", out levelList, 30, new RectOffset(36, 36, 24, 90));
+            Fill(scroll, Vector2.zero, Vector2.one, new Vector2(0, 0), new Vector2(0, -200));
         }
 
         void RefreshLevels()
@@ -270,9 +320,10 @@ namespace Taller
                 var def = level;
                 bool unlocked = app.Unlocked(def.number);
                 int stars = app.Stars(def.number);
-                var card = Box(levelList, "Level" + def.number, unlocked ? PanelHi : Panel, UiKit.Rounded, 44);
+                var card = Box(levelList, "Level" + def.number, unlocked ? Panel : Line, UiKit.Rounded, 36);
                 var img = card.GetComponent<Image>();
                 img.raycastTarget = true;
+                Sticker(img, 5f, 10f);
                 var button = card.gameObject.AddComponent<Button>();
                 button.targetGraphic = img;
                 button.transition = Selectable.Transition.None;
@@ -286,44 +337,42 @@ namespace Taller
                         ShowToast("Resuelve el caso " + (def.number - 1) + " para desbloquear este.", Tone.Info);
                     }
                 });
-                Le(card.gameObject, -1, 210);
-                HGroup(card, 28, new RectOffset(28, 32, 20, 20), TextAnchor.MiddleLeft);
+                Le(card.gameObject, -1, 200);
+                HGroup(card, 26, new RectOffset(26, 34, 22, 26), TextAnchor.MiddleLeft);
+                card.localEulerAngles = new Vector3(0, 0, def.number % 2 == 0 ? 0.5f : -0.5f);
 
-                var badge = Box(card, "Badge", unlocked ? Hex2(def.customerColor) : Line, UiKit.Circle);
+                var badge = Box(card, "Badge", unlocked ? Hex2(def.customerColor) : PanelHi, UiKit.Rounded, 26);
+                Sticker(badge.GetComponent<Image>(), 4f, 0f);
                 Le(badge.gameObject, 130, 130);
-                var num = Txt(badge, def.number.ToString(), 64, Navy, TextAnchor.MiddleCenter, Face.Title);
+                var num = Txt(badge, def.number.ToString(), 78, unlocked ? Ink : Muted, TextAnchor.MiddleCenter, Face.Title);
                 Stretch(num.rectTransform);
 
                 var col = Node("Text", card);
                 Le(col.gameObject, -1, -1, 1);
-                VGroup(col, 6, null, TextAnchor.MiddleLeft);
+                VGroup(col, 4, null, TextAnchor.MiddleLeft);
                 Txt(col, def.title, 46, unlocked ? Ink : Muted, TextAnchor.MiddleLeft, Face.Title);
-                Txt(col, def.symptom, 30, Muted, TextAnchor.MiddleLeft);
+                Txt(col, def.symptom, 32, Muted, TextAnchor.MiddleLeft);
 
                 if (unlocked)
                 {
-                    var stack = StarRow(card, stars, 46);
+                    var stack = StarRow(card, stars, 52);
                     Le(stack.gameObject, 190, -1);
                 }
-                else
-                {
-                    var lockIcon = Icon(card, Icons.Lock, Muted, 56);
-                    _ = lockIcon;
-                }
+                else Icon(card, Icons.Lock, Muted, 60);
                 if (unlocked) StartCoroutine(UiAnim.Pop(card, 0.94f, 0.3f));
             }
         }
 
-        static Color Hex2(string hex) => ColorUtility.TryParseHtmlString(hex, out var c) ? c : Teal;
+        static Color Hex2(string hex) => ColorUtility.TryParseHtmlString(hex, out var c) ? c : Accent;
 
-        // ---- INTRO (customer briefing) ----
+        // ---- INTRO (customer briefing, drawn as a work order) ----
 
         RectTransform introBody;
 
         void BuildIntro()
         {
             var s = NewScreen(AppScreen.Intro, canvasRt);
-            var bg = Box(s.rt, "Bg", Navy);
+            var bg = Box(s.rt, "Bg", Wall);
             Stretch(bg);
             var sf = Node("Safe", s.rt);
             sf.anchorMin = safe.anchorMin;
@@ -331,7 +380,7 @@ namespace Taller
             sf.offsetMin = sf.offsetMax = Vector2.zero;
             BackButton(sf, () => app.ShowLevels());
             introBody = Node("Body", sf);
-            Fill(introBody, Vector2.zero, Vector2.one, new Vector2(48, 0), new Vector2(-48, -150));
+            Fill(introBody, Vector2.zero, Vector2.one, new Vector2(48, 0), new Vector2(-48, -170));
         }
 
         void RefreshIntro()
@@ -340,51 +389,72 @@ namespace Taller
             var l = app.level;
             var col = Node("Col", introBody);
             Stretch(col);
-            VGroup(col, 26, new RectOffset(0, 0, 0, 40), TextAnchor.UpperCenter);
+            VGroup(col, 30, new RectOffset(0, 0, 0, 44), TextAnchor.UpperCenter);
 
-            var head = Node("Head", col);
-            Le(head.gameObject, -1, 250);
+            var sheet = Box(col, "Order", Panel, UiKit.Rounded, 36);
+            Sticker(sheet.GetComponent<Image>(), 5f, 12f);
+            VGroup(sheet, 22, new RectOffset(48, 48, 46, 50));
+            sheet.localEulerAngles = new Vector3(0, 0, -0.6f);
+            StartCoroutine(UiAnim.Pop(sheet, 0.94f, 0.4f));
+
+            var tape = Box(introBody, "Tape", WithAlpha(Amber, 0.92f));
+            tape.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            Place(tape, new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(40, 8), new Vector2(240, 64));
+            tape.localEulerAngles = new Vector3(0, 0, 3f);
+
+            var top = Node("Top", sheet);
+            Le(top.gameObject, -1, 50);
+            HGroup(top, 10, null, TextAnchor.MiddleLeft);
+            Le(Txt(top, "ORDEN DE TRABAJO", 26, Muted, TextAnchor.MiddleLeft, Face.Mono).gameObject, -1, -1, 1);
+            Txt(top, "Nº 0" + l.number, 30, Accent, TextAnchor.MiddleRight, Face.Mono);
+            var rule = Box(sheet, "Rule", Ink);
+            Le(rule.gameObject, -1, 4);
+
+            var head = Node("Head", sheet);
+            Le(head.gameObject, -1, 220);
             HGroup(head, 32, null, TextAnchor.MiddleLeft);
-            var avatar = Box(head, "Avatar", Hex2(l.customerColor), UiKit.Circle);
-            Le(avatar.gameObject, 220, 220);
-            Stretch(Txt(avatar, l.customerName.Substring(0, 1), 120, Navy, TextAnchor.MiddleCenter, Face.Title).rectTransform);
+            var avatar = Box(head, "Avatar", Hex2(l.customerColor), UiKit.Rounded, 36);
+            Sticker(avatar.GetComponent<Image>(), 5f, 0f);
+            Le(avatar.gameObject, 200, 200);
+            avatar.localEulerAngles = new Vector3(0, 0, -3f);
+            Stretch(Txt(avatar, l.customerName.Substring(0, 1), 130, Ink, TextAnchor.MiddleCenter, Face.Title).rectTransform);
             var who = Node("Who", head);
             Le(who.gameObject, -1, -1, 1);
-            VGroup(who, 6, null, TextAnchor.MiddleLeft);
-            Txt(who, "CASO " + l.number + " DE " + Levels.All.Length, 28, Teal, TextAnchor.MiddleLeft, Face.Mono);
-            Txt(who, l.customerName, 66, Ink, TextAnchor.MiddleLeft, Face.Title);
-            Txt(who, l.customerRole, 34, Muted, TextAnchor.MiddleLeft);
+            VGroup(who, 2, null, TextAnchor.MiddleLeft);
+            Txt(who, "CLIENTE", 24, Muted, TextAnchor.MiddleLeft, Face.Mono);
+            Txt(who, l.customerName, 64, Ink, TextAnchor.MiddleLeft, Face.Title);
+            Txt(who, l.customerRole, 38, Muted, TextAnchor.MiddleLeft);
 
-            var bubble = Box(col, "Bubble", PanelHi, UiKit.Rounded, 52);
-            VGroup(bubble, 0, new RectOffset(44, 44, 36, 40));
-            Txt(bubble, "«" + l.customerQuote + "»", 42, Ink, TextAnchor.UpperLeft);
-            StartCoroutine(UiAnim.Pop(bubble, 0.92f, 0.4f));
+            var bubble = Box(sheet, "Quote", PanelHi, UiKit.Rounded, 26);
+            VGroup(bubble, 0, new RectOffset(34, 34, 26, 30));
+            Txt(bubble, "«" + l.customerQuote + "»", 44, Ink, TextAnchor.UpperLeft);
 
-            var sym = Box(col, "Symptom", Color.clear);
-            VGroup(sym, 8);
-            Txt(sym, "SÍNTOMA", 26, Amber, TextAnchor.MiddleLeft, Face.Mono);
-            Txt(sym, l.symptom, 48, Ink, TextAnchor.MiddleLeft, Face.Title);
+            var sym = Node("Symptom", sheet);
+            VGroup(sym, 2);
+            Txt(sym, "SÍNTOMA", 24, Accent, TextAnchor.MiddleLeft, Face.Mono);
+            Txt(sym, l.symptom, 54, Ink, TextAnchor.MiddleLeft, Face.Title);
 
-            var goal = Box(col, "Goal", Color.clear);
-            VGroup(goal, 8);
-            Txt(goal, "TU MISIÓN", 26, Teal, TextAnchor.MiddleLeft, Face.Mono);
-            Txt(goal, l.goal, 36, Muted, TextAnchor.UpperLeft);
+            var goal = Node("Goal", sheet);
+            VGroup(goal, 2);
+            Txt(goal, "TU MISIÓN", 24, Accent, TextAnchor.MiddleLeft, Face.Mono);
+            Txt(goal, l.goal, 40, Muted, TextAnchor.UpperLeft);
 
-            var rules = Node("Rules", col);
-            Le(rules.gameObject, -1, 90);
+            var rules = Node("Rules", sheet);
+            Le(rules.gameObject, -1, 100);
             HGroup(rules, 14, null, TextAnchor.MiddleLeft, true);
-            foreach (var (icon, text) in new[] { (Icons.Shield, "Seguridad primero"), (Icons.Eye, "Revisa lo simple"), (Icons.Check, "Sin forzar") })
+            foreach (var (icon, text) in new[] { (Icons.Shield, "Seguridad"), (Icons.Eye, "Revisa lo simple"), (Icons.Check, "Sin forzar") })
             {
-                var chip = Pill(rules, "Rule", Panel);
-                chip.GetComponent<HorizontalLayoutGroup>().padding = new RectOffset(18, 18, 10, 10);
-                Icon(chip, icon, Teal, 36);
-                Le(Txt(chip, text, 26, Ink, TextAnchor.MiddleCenter, Face.BodyBold).gameObject, -1, -1, 0);
+                var chip = Pill(rules, "Rule", Amber, 24);
+                chip.GetComponent<HorizontalLayoutGroup>().padding = new RectOffset(18, 18, 10, 12);
+                Icon(chip, icon, Ink, 38);
+                Le(Txt(chip, text, 28, Ink, TextAnchor.MiddleCenter, Face.BodyBold).gameObject, -1, -1, 0);
             }
 
             var spacer = Node("Spacer", col);
             Le(spacer.gameObject, -1, -1, 0, 1);
-            var go = Btn(col, "Start", "Empezar caso", 54, Teal, Navy, 56, () => app.StartPlay(), Icons.Play, Face.Title);
-            Le(go.gameObject, -1, 150);
+            var go = Btn(col, "Start", "EMPEZAR CASO", 52, Accent, Chalk, 40, () => app.StartPlay(), Icons.Play, Face.Title);
+            Outlined(go.GetComponentInChildren<Text>(), Navy, 3.5f);
+            Le(go.gameObject, -1, 160);
         }
     }
 }

@@ -21,7 +21,7 @@ namespace Taller
         [Tooltip("Printed width of the marker in metres.")]
         public float markerWidth = 0.15f;
         [Tooltip("Scale of the whole scene on the marker (the desk scene is about 1.5 m wide).")]
-        public float arScale = 0.1f;
+        public float arScale = 0.2f;
 
         public PcView pc;
         public event Action<PartId?> Tapped;
@@ -41,7 +41,9 @@ namespace Taller
         Vector3 look;
         float zoom = 1f;
         float pinchStart;
-        float arYaw;
+        float arYaw = 180f;
+        bool everTracked;
+        public bool EverTracked => everTracked;
         Vector2 pressPos;
         float pressTime;
         bool pressing, dragged, startedOnUi;
@@ -86,7 +88,8 @@ namespace Taller
             target.OnTargetStatusChanged += (_, status) =>
             {
                 Tracked = status.Status is Status.TRACKED or Status.EXTENDED_TRACKED;
-                if (Mode == ViewMode.Ar) pc.gameObject.SetActive(Tracked);
+                everTracked |= Tracked;
+                if (Mode == ViewMode.Ar) pc.gameObject.SetActive(everTracked);
                 StateChanged?.Invoke();
             };
             if (Mode == ViewMode.Ar) Place();
@@ -110,7 +113,8 @@ namespace Taller
                 if (target != null) holder.SetParent(target.transform, false);
                 holder.localPosition = Vector3.zero;
                 holder.localScale = Vector3.one * arScale * zoom;
-                pc.gameObject.SetActive(Tracked);
+                pc.SetAr(true);
+                pc.gameObject.SetActive(everTracked);
             }
             else
             {
@@ -118,6 +122,7 @@ namespace Taller
                 holder.localPosition = Vector3.zero;
                 holder.localRotation = Quaternion.identity;
                 holder.localScale = Vector3.one;
+                pc.SetAr(false);
                 pc.gameObject.SetActive(true);
             }
         }
@@ -133,13 +138,14 @@ namespace Taller
         public void Showcase()
         {
             Focus(null);
-            goal.distance *= 1.7f;
+            goal.distance *= 1.65f;
             goal.pitch = 14f;
             autoOrbit = true;
         }
 
         void LateUpdate()
         {
+            pc.viewCamera = Mode == ViewMode.Table ? tableCamera : arCamera;
             if (Mode != ViewMode.Table) { holder.localRotation = Quaternion.Euler(0, arYaw, 0); return; }
             if (autoOrbit && !pressing) goal.yaw += 9f * Time.unscaledDeltaTime;
             float k = 1f - Mathf.Exp(-6f * Time.unscaledDeltaTime);
