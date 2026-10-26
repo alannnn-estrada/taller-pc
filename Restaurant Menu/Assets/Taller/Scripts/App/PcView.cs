@@ -1,0 +1,694 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace Taller
+{
+    /// <summary>
+    /// The 3D desktop PC, built from primitives and driven by a PcSim: every piece the rules talk about exists as geometry
+    /// that moves, spins, gathers dust or comes loose.
+    /// Axes: x runs front (+) to rear (-), y is up, z points at the viewer through the glass side panel.
+    /// </summary>
+    public class PcView : MonoBehaviour
+    {
+        public readonly Dictionary<PartId, PcPart> parts = new();
+        public Transform root;
+
+        // ---- rigs ----
+
+        class FanRig
+        {
+            public Transform rotor;
+            public float speed;
+            public float rpm = 900f;
+            public Func<float> dust;
+            public Func<bool> spins;
+            public Renderer dustRenderer;
+            public MaterialPropertyBlock dustBlock = new MaterialPropertyBlock();
+            public readonly List<Renderer> leds = new();
+        }
+
+        class CableRig
+        {
+            public MeshFilter filter;
+            public Mesh mesh;
+            public Vector3[] head;
+            public Vector3 plugged, loose;
+            public Transform end;
+            public float t = 1f;
+            public float lastT = -1f;
+            public float radius = 0.003f;
+            public float lift = 0.03f;
+            public Func<float> target;
+        }
+
+        readonly List<FanRig> fans = new();
+        readonly List<CableRig> cables = new();
+        CableRig cpuFanCableRig;
+        readonly List<Renderer> rgb = new();
+        MaterialPropertyBlock ledBlock;
+
+        Transform panel, panelFrame, rocker, gpuBody, coolerBody, handStick, handNotch, paste, powerLed;
+        Collider panelCollider;
+        readonly Transform[] stick = new Transform[4];
+        readonly Transform[] clipTop = new Transform[4];
+        readonly Transform[] clipBottom = new Transform[4];
+        readonly Transform[] slotKey = new Transform[4];
+        Renderer pasteRenderer;
+        float panelT, coolerT = 1f, gpuT = 1f, rockerT = 1f;
+        readonly float[] stickT = { 1, 1, 1, 1 };
+        readonly float[] stickLoose = new float[4];
+        readonly float[] clipT = new float[4];
+
+        // monitor
+        Renderer screenRenderer;
+        TextMesh screenTitle, screenBody, screenSmall;
+        MaterialPropertyBlock screenBlock;
+        BootInfo lastBoot;
+        float bootTime = 99f;
+        bool hasBooted;
+
+        PcSim sim;
+
+        // ---- materials ----
+
+        Material black, darkMetal, steel, alu, gold, white, board, ramPcb, wood, rubber, copper;
+
+        void MakeMaterials()
+        {
+            black = Gen.Mat(Gen.Hex(0x15171c), 0.3f, 0.45f);
+            darkMetal = Gen.Mat(Gen.Hex(0x262a31), 0.85f, 0.55f);
+            steel = Gen.Mat(Gen.Hex(0x9aa3ad), 1f, 0.6f);
+            alu = Gen.Mat(Gen.Hex(0xc2c9d0), 1f, 0.45f);
+            gold = Gen.Mat(Gen.Hex(0xd9a441), 1f, 0.75f);
+            white = Gen.Mat(Gen.Hex(0xe9e9e3), 0f, 0.35f);
+            copper = Gen.Mat(Gen.Hex(0xc4753f), 1f, 0.6f);
+            rubber = Gen.Mat(Gen.Hex(0x101114), 0f, 0.15f);
+            wood = Gen.Mat(Gen.Hex(0x7a563b), 0f, 0.3f);
+            board = Gen.Mat(Color.white, 0f, 0.28f, 0f, Gen.Pcb(512, 3, Gen.Hex(0x0c4f35), Gen.Hex(0x1f9c68)));
+            ramPcb = Gen.Mat(Color.white, 0f, 0.28f, 0f, Gen.Pcb(256, 9, Gen.Hex(0x0f5a3b), Gen.Hex(0x2fb37a)));
+        }
+
+        // ---- helpers ----
+
+        PcPart Part(PartId id, Transform parent, string name, Vector3 pos)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos;
+            var part = go.AddComponent<PcPart>();
+            part.id = id;
+            parts[id] = part;
+            return part;
+        }
+
+        static BoxCollider Col(Transform t, Vector3 center, Vector3 size)
+        {
+            var c = t.gameObject.AddComponent<BoxCollider>();
+            c.center = center;
+            c.size = size;
+            return c;
+        }
+
+        static float Smooth(float t) => t * t * (3f - 2f * t);
+
+        static Color Led(float hue, float value = 1f) => Color.HSVToRGB(Mathf.Repeat(hue, 1f), 0.85f, value);
+
+        Transform LedBox(Transform parent, Vector3 pos, Vector3 size)
+        {
+            var t = Gen.Box(parent, "Led", pos, size, Gen.Mat(Color.white, 0f, 0.2f, 1f));
+            Gen.NoHighlight(t);
+            rgb.Add(t.GetComponent<Renderer>());
+            return t;
+        }
+
+        FanRig BuildFan(Transform parent, string name, Vector3 pos, Quaternion rot, float d, bool lit, Func<float> dust, Func<bool> spins, float rpm)
+        {
+            var fan = new GameObject(name).transform;
+            fan.SetParent(parent, false);
+            fan.localPosition = pos;
+            fan.localRotation = rot;
+            Gen.Box(fan, "Frame", Vector3.zero, new Vector3(d, d, 0.024f), black);
+            Gen.Cyl(fan, "Opening", new Vector3(0, 0, 0.0122f), d * 0.9f, 0.0006f, rubber, Quaternion.Euler(90, 0, 0));
+            var rotor = new GameObject("Rotor").transform;
+            rotor.SetParent(fan, false);
+            rotor.localPosition = new Vector3(0, 0, 0.0135f);
+            Gen.Cyl(rotor, "Hub", Vector3.zero, d * 0.26f, 0.008f, darkMetal, Quaternion.Euler(90, 0, 0));
+            var bladeMat = Gen.Mat(Gen.Hex(0x2a2e36), 0.2f, 0.4f);
+            for (int i = 0; i < 7; i++)
+            {
+                var arm = new GameObject("Arm").transform;
+                arm.SetParent(rotor, false);
+                arm.localRotation = Quaternion.Euler(0, 0, i * 360f / 7f);
+                var blade = Gen.Box(arm, "Blade", new Vector3(d * 0.29f, 0, 0), new Vector3(d * 0.3f, d * 0.13f, 0.0016f), bladeMat, Quaternion.Euler(28, 0, 0));
+                blade.localRotation = Quaternion.Euler(28f, 0f, 0f);
+            }
+            var rig = new FanRig { rotor = rotor, dust = dust, spins = spins, rpm = rpm };
+            if (lit)
+                for (int i = 0; i < 12; i++)
+                {
+                    float a = i * Mathf.PI * 2f / 12f;
+                    var led = LedBox(fan, new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0) * d * 0.46f + new Vector3(0, 0, 0.0121f), new Vector3(d * 0.05f, d * 0.05f, 0.0012f));
+                    rig.leds.Add(led.GetComponent<Renderer>());
+                }
+            var dustQuad = Gen.Box(fan, "Dust", new Vector3(0, 0, 0.0185f), new Vector3(d * 0.96f, d * 0.96f, 0.0003f), Gen.Alpha(dustTexture));
+            Gen.NoHighlight(dustQuad);
+            rig.dustRenderer = dustQuad.GetComponent<Renderer>();
+            fans.Add(rig);
+            return rig;
+        }
+
+        Texture2D dustTexture;
+
+        CableRig Cable(string name, Material m, float radius, Vector3[] head, Vector3 plugged, Vector3 loose, Transform end, Func<float> target, float lift = 0.03f)
+        {
+            var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(root, false);
+            go.GetComponent<MeshRenderer>().sharedMaterial = m;
+            go.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var rig = new CableRig
+            {
+                filter = go.GetComponent<MeshFilter>(), head = head, plugged = plugged, loose = loose,
+                end = end, radius = radius, target = target, lift = lift, t = target(),
+            };
+            cables.Add(rig);
+            UpdateCable(rig, 0f, true);
+            return rig;
+        }
+
+        void UpdateCable(CableRig c, float dt, bool force = false)
+        {
+            c.t = Mathf.MoveTowards(c.t, c.target(), dt * 2.4f);
+            if (!force && Mathf.Abs(c.t - c.lastT) < 1e-4f) return;
+            c.lastT = c.t;
+            var e = Vector3.Lerp(c.loose, c.plugged, Smooth(c.t)) + Vector3.up * Mathf.Sin(c.t * Mathf.PI) * c.lift;
+            var ctrl = c.head.Concat(new[] { e }).ToArray();
+            if (c.mesh != null) Destroy(c.mesh);
+            c.mesh = Gen.Tube(Gen.Curve(ctrl, 6), c.radius, 6);
+            c.filter.sharedMesh = c.mesh;
+            if (c.end != null) c.end.localPosition = e;
+        }
+
+        // ---- build ----
+
+        public void Build(PcSim state)
+        {
+            foreach (var c in cables) if (c.mesh != null) Destroy(c.mesh);
+            if (root != null) Destroy(root.gameObject);
+            parts.Clear();
+            fans.Clear();
+            cables.Clear();
+            rgb.Clear();
+            panelT = 0f; coolerT = 1f; gpuT = 1f; rockerT = 1f;
+            Array.Clear(stickLoose, 0, 4);
+            Array.Clear(clipT, 0, 4);
+            bootTime = 99f;
+            hasBooted = false;
+            lastBoot = default;
+            sim = state;
+            ledBlock = new MaterialPropertyBlock();
+            screenBlock = new MaterialPropertyBlock();
+            dustTexture = Gen.Dust();
+            MakeMaterials();
+            root = new GameObject("PC").transform;
+            root.SetParent(transform, false);
+
+            var lightGo = new GameObject("InnerLight", typeof(Light));
+            lightGo.transform.SetParent(root, false);
+            lightGo.transform.localPosition = new Vector3(0.05f, 0.3f, 0.38f);
+            var inner = lightGo.GetComponent<Light>();
+            inner.type = LightType.Point;
+            inner.range = 1.4f;
+            inner.intensity = 0.55f;
+            inner.color = new Color(0.85f, 0.95f, 1f);
+            inner.shadows = LightShadows.None;
+            BuildDesk();
+            BuildCase();
+            BuildBoard();
+            BuildPsu();
+            BuildCooler();
+            BuildRam();
+            BuildGpu();
+            BuildFans();
+            BuildFront();
+            BuildCables();
+            BuildMonitor();
+            foreach (var p in parts.Values) p.Collect();
+        }
+
+        void BuildDesk()
+        {
+            Gen.Box(root, "Desk", new Vector3(-0.25f, -0.02f, 0f), new Vector3(2.4f, 0.04f, 1.1f), wood);
+            Gen.Box(root, "DeskPad", new Vector3(-0.2f, 0.0006f, 0.2f), new Vector3(1.0f, 0.0012f, 0.4f), Gen.Mat(Gen.Hex(0x1d2430), 0f, 0.2f));
+            var strip = Gen.Box(root, "PowerStrip", new Vector3(-0.66f, 0.012f, 0.14f), new Vector3(0.22f, 0.024f, 0.05f), white);
+            Gen.Box(strip, "Switch", new Vector3(0.3f, 0.5f, 0.52f), new Vector3(0.1f, 0.12f, 0.05f), Gen.Mat(Gen.Hex(0xd7413f), 0f, 0.3f, 0.6f));
+        }
+
+        void BuildCase()
+        {
+            const float D = 0.44f, H = 0.46f, W = 0.205f;
+            var chassis = Part(PartId.Chassis, root, "Chassis", Vector3.zero);
+            var t = chassis.transform;
+            Gen.Box(t, "Floor", new Vector3(0, 0.006f, 0), new Vector3(D, 0.012f, W), black);
+            Gen.Box(t, "Top", new Vector3(0, H - 0.006f, 0), new Vector3(D, 0.012f, W), black);
+            Gen.Box(t, "BackWall", new Vector3(0, H / 2f, -W / 2f + 0.002f), new Vector3(D, H, 0.004f), Gen.Mat(Gen.Hex(0x0d0e11), 0.5f, 0.35f));
+            var grill = Gen.Mat(Color.white, 0f, 0.4f, 0f, Gen.Grill(256, Gen.Hex(0x16181d), Gen.Hex(0x050506)));
+            var front = Gen.Box(t, "Front", new Vector3(D / 2f - 0.006f, H / 2f, 0), new Vector3(0.012f, H, W), grill);
+            Gen.Box(t, "Rear", new Vector3(-D / 2f + 0.006f, H / 2f, 0), new Vector3(0.012f, H, W), Gen.Mat(Gen.Hex(0x121317), 0.5f, 0.4f));
+            Gen.Box(t, "Foot1", new Vector3(0.17f, -0.004f, 0.07f), new Vector3(0.04f, 0.008f, 0.03f), rubber);
+            Gen.Box(t, "Foot2", new Vector3(-0.17f, -0.004f, 0.07f), new Vector3(0.04f, 0.008f, 0.03f), rubber);
+            // The colliders of the frame: the glass side is its own part.
+            Col(t, new Vector3(0, H - 0.006f, 0), new Vector3(D, 0.02f, W));
+            Col(t, new Vector3(0, 0.006f, 0), new Vector3(D, 0.02f, W));
+            Col(t, new Vector3(D / 2f - 0.006f, H / 2f, 0), new Vector3(0.02f, H, W));
+            Col(t, new Vector3(-D / 2f + 0.006f, H / 2f, 0), new Vector3(0.02f, H, W));
+            Gen.Label(t, "TALLER", 0.012f, Gen.Hex(0x19b5a5), new Vector3(D / 2f + 0.0002f, H - 0.04f, 0.0f), Quaternion.Euler(0, -90, 0));
+            _ = front;
+
+            var glass = Part(PartId.SidePanel, root, "SidePanel", new Vector3(0, H / 2f, W / 2f + 0.002f));
+            panel = glass.transform;
+            Gen.Box(panel, "Glass", Vector3.zero, new Vector3(D - 0.024f, H - 0.024f, 0.003f), Gen.Glass(new Color(0.55f, 0.75f, 0.85f, 0.05f), 0.55f));
+            panelFrame = Gen.Box(panel, "Frame", Vector3.zero, new Vector3(D - 0.01f, H - 0.01f, 0.0015f), Gen.Mat(Gen.Hex(0x0b0c0e), 0.5f, 0.4f));
+            panelFrame.localPosition = new Vector3(0, 0, -0.0013f);
+            panelFrame.gameObject.SetActive(false);
+            panelCollider = Col(panel, Vector3.zero, new Vector3(D - 0.02f, H - 0.02f, 0.012f));
+        }
+
+        void BuildBoard()
+        {
+            var mb = Part(PartId.Motherboard, root, "Motherboard", new Vector3(-0.0375f, 0.215f, -0.0875f));
+            var t = mb.transform;
+            Gen.Box(t, "Pcb", Vector3.zero, new Vector3(0.305f, 0.244f, 0.003f), board);
+            Col(t, new Vector3(0, 0, 0.01f), new Vector3(0.305f, 0.244f, 0.03f));
+            // Everything below is positioned in case space, so keep it under the board but offset back.
+            Vector3 L(float x, float y, float z) => new Vector3(x + 0.0375f, y - 0.215f, z + 0.0875f);
+            Gen.Box(t, "Socket", L(-0.07f, 0.268f, -0.0845f), new Vector3(0.048f, 0.048f, 0.004f), Gen.Mat(Gen.Hex(0x30343c), 0.6f, 0.5f));
+            Gen.Box(t, "Cpu", L(-0.07f, 0.268f, -0.0815f), new Vector3(0.037f, 0.037f, 0.0025f), alu);
+            Gen.Box(t, "VrmLeft", L(-0.125f, 0.28f, -0.078f), new Vector3(0.018f, 0.09f, 0.016f), darkMetal);
+            Gen.Box(t, "VrmTop", L(-0.07f, 0.35f, -0.078f), new Vector3(0.09f, 0.016f, 0.016f), darkMetal);
+            Gen.Box(t, "Chipset", L(0.05f, 0.125f, -0.08f), new Vector3(0.05f, 0.05f, 0.012f), Gen.Mat(Gen.Hex(0x303640), 0.8f, 0.5f));
+            Gen.Label(t, "B550", 0.01f, Gen.Hex(0x19b5a5), L(0.05f, 0.125f, -0.0735f));
+            for (int i = 0; i < 3; i++)
+                Gen.Box(t, "Pcie" + i, L(-0.045f, 0.098f + i * 0.045f, -0.0835f), new Vector3(0.16f, 0.006f, 0.005f), black);
+            Gen.Box(t, "Atx24", L(0.108f, 0.2f, -0.081f), new Vector3(0.008f, 0.05f, 0.012f), white);
+            for (int i = 0; i < 4; i++)
+                Gen.Box(t, "Sata" + i, L(0.1f, 0.095f + i * 0.0085f, -0.0835f), new Vector3(0.016f, 0.006f, 0.006f), black);
+            Gen.Cyl(t, "Speaker", L(0.01f, 0.115f, -0.0835f), 0.008f, 0.004f, gold, Quaternion.Euler(90, 0, 0));
+            // The motherboard's own video port on the rear panel.
+            Gen.Box(root, "BoardIo", new Vector3(-0.2185f, 0.29f, -0.07f), new Vector3(0.006f, 0.05f, 0.045f), Gen.Mat(Gen.Hex(0x20242b), 0.8f, 0.5f));
+            Gen.Box(root, "BoardHdmi", new Vector3(-0.2222f, 0.29f, -0.07f), new Vector3(0.002f, 0.007f, 0.016f), black);
+        }
+
+        void BuildPsu()
+        {
+            var psu = Part(PartId.Psu, root, "Psu", new Vector3(-0.095f, 0.044f, 0f));
+            var t = psu.transform;
+            Gen.Box(t, "Shroud", Vector3.zero, new Vector3(0.19f, 0.088f, 0.19f), Gen.Mat(Gen.Hex(0x1b1d23), 0.7f, 0.55f));
+            Gen.Box(t, "ShroudStripe", new Vector3(0, 0.03f, 0.0955f), new Vector3(0.19f, 0.004f, 0.0016f), Gen.Mat(Gen.Hex(0x19b5a5), 0f, 0.3f, 0.7f));
+            Gen.Label(t, "850W", 0.014f, Gen.Hex(0x8b96a3), new Vector3(0.05f, -0.025f, 0.0962f));
+            Col(t, Vector3.zero, new Vector3(0.19f, 0.088f, 0.19f));
+
+            var fanPart = Part(PartId.PsuFan, t, "PsuFan", new Vector3(-0.04f, 0.0f, 0.0955f));
+            var ft = fanPart.transform;
+            Gen.Cyl(ft, "Grill", Vector3.zero, 0.07f, 0.002f, Gen.Mat(Color.white, 0f, 0.4f, 0f, Gen.Grill(128, Gen.Hex(0x2a2d34), Gen.Hex(0x050506))), Quaternion.Euler(90, 0, 0));
+            var dust = Gen.Cyl(ft, "Dust", new Vector3(0, 0, 0.0016f), 0.068f, 0.0005f, Gen.Alpha(dustTexture), Quaternion.Euler(90, 0, 0));
+            Gen.NoHighlight(dust);
+            var rig = new FanRig { dust = () => sim.dustPsu, spins = () => false, dustRenderer = dust.GetComponent<Renderer>() };
+            fans.Add(rig);
+            Col(ft, Vector3.zero, new Vector3(0.075f, 0.075f, 0.02f));
+
+            // Rear connections.
+            Gen.Box(root, "PsuInlet", new Vector3(-0.2225f, 0.06f, 0f), new Vector3(0.006f, 0.03f, 0.04f), Gen.Mat(Gen.Hex(0x20242b), 0.7f, 0.5f));
+            var sw = Part(PartId.PsuSwitch, root, "PsuSwitch", new Vector3(-0.2235f, 0.022f, 0.055f));
+            Gen.Box(sw.transform, "Plate", Vector3.zero, new Vector3(0.004f, 0.026f, 0.018f), black);
+            rocker = Gen.Box(sw.transform, "Rocker", new Vector3(-0.0022f, 0, 0), new Vector3(0.004f, 0.016f, 0.011f), Gen.Mat(Gen.Hex(0xe14b4b), 0f, 0.3f, 0.5f));
+            Col(sw.transform, Vector3.zero, new Vector3(0.03f, 0.04f, 0.04f));
+        }
+
+        void BuildCooler()
+        {
+            var cooler = Part(PartId.CpuCooler, root, "CpuCooler", new Vector3(-0.07f, 0.268f, 0f));
+            coolerBody = cooler.transform;
+            var t = coolerBody;
+            var fins = Gen.Mat(Color.white, 1f, 0.5f, 0f, Gen.Grill(256, Gen.Hex(0xb5bcc4), Gen.Hex(0x3b4047)));
+            Gen.Box(t, "Fins", new Vector3(0, 0, -0.045f), new Vector3(0.085f, 0.125f, 0.07f), fins);
+            for (int i = 0; i < 4; i++)
+                Gen.Cyl(t, "Pipe" + i, new Vector3(-0.03f + i * 0.02f, 0.066f, -0.075f), 0.007f, 0.012f, copper);
+            Gen.Box(t, "Cap", new Vector3(0, 0.0645f, -0.045f), new Vector3(0.087f, 0.003f, 0.072f), darkMetal);
+            Col(t, new Vector3(0, 0, -0.045f), new Vector3(0.09f, 0.13f, 0.075f));
+
+            var fanPart = Part(PartId.CpuFan, t, "CpuFan", new Vector3(0, 0, 0.0025f));
+            var rig = BuildFan(fanPart.transform, "Fan", Vector3.zero, Quaternion.identity, 0.12f, true,
+                () => sim.dustCpu, () => sim.cpuFanConnected && sim.running, 1300f);
+            _ = rig;
+            Col(fanPart.transform, Vector3.zero, new Vector3(0.12f, 0.12f, 0.03f));
+
+            var hdr = Part(PartId.CpuFanHeader, root, "CpuFanHeader", new Vector3(-0.07f, 0.34f, -0.083f));
+            Gen.Box(hdr.transform, "Header", Vector3.zero, new Vector3(0.022f, 0.008f, 0.007f), white);
+            Col(hdr.transform, Vector3.zero, new Vector3(0.04f, 0.03f, 0.03f));
+
+            // Thermal paste on the CPU, visible only when the cooler is off.
+            paste = Gen.Cyl(root, "Paste", new Vector3(-0.07f, 0.268f, -0.0793f), 0.03f, 0.0016f, Gen.Mat(Gen.Hex(0xa79a82), 0f, 0.25f), Quaternion.Euler(90, 0, 0));
+            pasteRenderer = paste.GetComponent<Renderer>();
+            Gen.NoHighlight(paste);
+        }
+
+        void BuildRam()
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                float x = 0.015f + i * 0.0095f;
+                var part = Part((PartId)((int)PartId.Ram1 + i), root, "Ram" + (i + 1), new Vector3(x, 0.265f, -0.083f));
+                var t = part.transform;
+                Gen.Box(t, "Slot", Vector3.zero, new Vector3(0.0072f, 0.133f, 0.012f), black);
+                slotKey[i] = Gen.Box(t, "Key", new Vector3(0, -0.02f, 0.0066f), new Vector3(0.0048f, 0.004f, 0.002f), Gen.Mat(Gen.Hex(0xf2c230), 0f, 0.3f, 0.6f));
+                Gen.NoHighlight(slotKey[i]);
+                clipTop[i] = Gen.Box(t, "ClipTop", new Vector3(0, 0.0685f, 0.002f), new Vector3(0.0066f, 0.01f, 0.008f), white);
+                clipBottom[i] = Gen.Box(t, "ClipBottom", new Vector3(0, -0.0685f, 0.002f), new Vector3(0.0066f, 0.01f, 0.008f), white);
+                stick[i] = BuildStick(t, new Vector3(0, 0, 0.023f), i);
+                Col(t, new Vector3(0, 0, 0.018f), new Vector3(0.0098f, 0.14f, 0.05f));
+            }
+            handStick = BuildStick(root, Vector3.zero, 9);
+            handNotch = Gen.Box(handStick, "Notch", new Vector3(0, -0.02f, -0.0155f), new Vector3(0.0048f, 0.004f, 0.003f), Gen.Mat(Gen.Hex(0xf2c230), 0f, 0.3f, 0.8f));
+            Gen.NoHighlight(handNotch);
+            handStick.gameObject.SetActive(false);
+        }
+
+        Transform BuildStick(Transform parent, Vector3 pos, int index)
+        {
+            var s = new GameObject("Stick" + index).transform;
+            s.SetParent(parent, false);
+            s.localPosition = pos;
+            Gen.Box(s, "Pcb", Vector3.zero, new Vector3(0.0016f, 0.131f, 0.034f), ramPcb);
+            Gen.Box(s, "Pins", new Vector3(0, -0.0645f, 0), new Vector3(0.0018f, 0.004f, 0.032f), gold);
+            var sp = Gen.Mat(Gen.Hex(0x3a3f48), 0.9f, 0.5f);
+            Gen.Box(s, "SpreaderA", new Vector3(0.0022f, 0.006f, 0.001f), new Vector3(0.0024f, 0.112f, 0.03f), sp);
+            Gen.Box(s, "SpreaderB", new Vector3(-0.0022f, 0.006f, 0.001f), new Vector3(0.0024f, 0.112f, 0.03f), sp);
+            LedBox(s, new Vector3(0, 0.0645f, 0.001f), new Vector3(0.0046f, 0.003f, 0.028f));
+            return s;
+        }
+
+        void BuildGpu()
+        {
+            var gpu = Part(PartId.Gpu, root, "Gpu", new Vector3(-0.05f, 0.145f, -0.04f));
+            gpuBody = gpu.transform;
+            var t = gpuBody;
+            Gen.Box(t, "Shroud", Vector3.zero, new Vector3(0.28f, 0.11f, 0.045f), Gen.Mat(Gen.Hex(0x1a1c21), 0.7f, 0.5f));
+            Gen.Box(t, "Backplate", new Vector3(0, 0, -0.0235f), new Vector3(0.28f, 0.108f, 0.002f), darkMetal);
+            LedBox(t, new Vector3(0, 0.056f, 0f), new Vector3(0.27f, 0.003f, 0.03f));
+            Gen.Label(t, "TALLER GPU", 0.011f, Gen.Hex(0x8b96a3), new Vector3(0, -0.046f, 0.0232f));
+            Gen.Box(t, "Bracket", new Vector3(-0.1475f, 0, 0f), new Vector3(0.004f, 0.12f, 0.02f), steel);
+            for (int i = 0; i < 2; i++)
+            {
+                float x = -0.07f + i * 0.14f;
+                BuildFan(t, "GpuFan" + i, new Vector3(x, 0, 0.0105f), Quaternion.identity, 0.095f, true,
+                    () => sim.dustGpu, () => sim.running, 1100f);
+            }
+            Col(t, Vector3.zero, new Vector3(0.28f, 0.115f, 0.05f));
+            // GPU video ports on the rear bracket.
+            Gen.Box(root, "GpuIo", new Vector3(-0.2215f, 0.145f, -0.045f), new Vector3(0.004f, 0.11f, 0.02f), steel);
+            Gen.Box(root, "GpuHdmi", new Vector3(-0.2236f, 0.145f, -0.045f), new Vector3(0.002f, 0.007f, 0.015f), black);
+            Gen.Box(root, "GpuDp", new Vector3(-0.2236f, 0.118f, -0.045f), new Vector3(0.002f, 0.007f, 0.015f), black);
+        }
+
+        void BuildFans()
+        {
+            var front = Part(PartId.FanFront, root, "FanFront", new Vector3(0.1925f, 0.23f, 0f));
+            for (int i = 0; i < 2; i++)
+                BuildFan(front.transform, "Fan" + i, new Vector3(0, -0.075f + i * 0.15f, 0f), Quaternion.Euler(0, 90, 0), 0.12f, true,
+                    () => sim.dustFront, () => sim.running, 900f);
+            Col(front.transform, Vector3.zero, new Vector3(0.03f, 0.3f, 0.13f));
+
+            var rear = Part(PartId.FanRear, root, "FanRear", new Vector3(-0.2f, 0.33f, 0f));
+            BuildFan(rear.transform, "Fan", Vector3.zero, Quaternion.Euler(0, -90, 0), 0.12f, true,
+                () => sim.dustRear, () => sim.running, 1000f);
+            Col(rear.transform, Vector3.zero, new Vector3(0.03f, 0.13f, 0.13f));
+        }
+
+        void BuildFront()
+        {
+            var btn = Part(PartId.PowerButton, root, "PowerButton", new Vector3(0.2245f, 0.43f, 0f));
+            Gen.Cyl(btn.transform, "Ring", Vector3.zero, 0.022f, 0.004f, steel, Quaternion.Euler(0, 0, 90));
+            Gen.Cyl(btn.transform, "Button", new Vector3(0.0022f, 0, 0), 0.015f, 0.004f, darkMetal, Quaternion.Euler(0, 0, 90));
+            powerLed = Gen.Cyl(btn.transform, "Led", new Vector3(0.0044f, 0, 0), 0.007f, 0.002f, Gen.Mat(Color.white, 0f, 0.2f, 1f), Quaternion.Euler(0, 0, 90));
+            Gen.NoHighlight(powerLed);
+            Col(btn.transform, new Vector3(0.002f, 0, 0), new Vector3(0.03f, 0.04f, 0.04f));
+            Gen.Box(root, "UsbA", new Vector3(0.2245f, 0.415f, 0.045f), new Vector3(0.004f, 0.006f, 0.012f), black);
+            Gen.Box(root, "UsbB", new Vector3(0.2245f, 0.415f, 0.065f), new Vector3(0.004f, 0.006f, 0.012f), black);
+        }
+
+        void BuildCables()
+        {
+            // Wall power cable: PSU inlet to the power strip. Its plug is the tappable end.
+            var plug = Part(PartId.PowerCable, root, "PowerPlug", new Vector3(-0.6f, 0.012f, 0.14f));
+            Gen.Box(plug.transform, "Plug", Vector3.zero, new Vector3(0.035f, 0.02f, 0.022f), black);
+            Col(plug.transform, Vector3.zero, new Vector3(0.07f, 0.05f, 0.05f));
+            Cable("PowerCable", rubber, 0.0035f,
+                new[] { new Vector3(-0.2255f, 0.06f, 0f), new Vector3(-0.27f, 0.02f, 0.0f), new Vector3(-0.38f, 0.008f, 0.06f), new Vector3(-0.5f, 0.012f, 0.12f) },
+                new Vector3(-0.6f, 0.012f, 0.14f), new Vector3(-0.46f, 0.012f, 0.33f), plug.transform,
+                () => sim.wallPlugged ? 1f : 0f, 0.05f);
+
+            // Video cable: plug on the GPU port or on the motherboard port, other end behind the monitor.
+            var vplug = Part(PartId.VideoCable, root, "VideoPlug", new Vector3(-0.234f, 0.145f, -0.045f));
+            Gen.Box(vplug.transform, "Plug", Vector3.zero, new Vector3(0.018f, 0.012f, 0.02f), black);
+            Col(vplug.transform, Vector3.zero, new Vector3(0.05f, 0.05f, 0.05f));
+            Cable("VideoCable", rubber, 0.0028f,
+                new[] { new Vector3(-0.66f, 0.2f, -0.2f), new Vector3(-0.5f, 0.1f, -0.2f), new Vector3(-0.36f, 0.12f, -0.12f) },
+                new Vector3(-0.234f, 0.145f, -0.045f), new Vector3(-0.234f, 0.29f, -0.07f), vplug.transform,
+                () => sim.video == VideoPort.Gpu ? 1f : 0f, 0.0f);
+
+            // Front-panel cable: from the front of the case to the FRONT PANEL header on the board.
+            var fh = Part(PartId.FrontHeader, root, "FrontHeader", new Vector3(0.075f, 0.1f, -0.082f));
+            Gen.Box(fh.transform, "Socket", Vector3.zero, new Vector3(0.026f, 0.012f, 0.006f), black);
+            var conn = new GameObject("Connector").transform;
+            conn.SetParent(root, false);
+            Gen.Box(conn, "Block", Vector3.zero, new Vector3(0.024f, 0.011f, 0.008f), Gen.Mat(Gen.Hex(0xd6d9de), 0f, 0.4f));
+            for (int i = 0; i < 4; i++)
+                Gen.Box(conn, "Wire" + i, new Vector3(-0.009f + i * 0.006f, -0.007f, 0), new Vector3(0.002f, 0.006f, 0.002f), Gen.Mat(Led(i * 0.25f, 0.9f), 0f, 0.3f));
+            Col(fh.transform, new Vector3(0, 0, 0.004f), new Vector3(0.045f, 0.03f, 0.04f));
+            Cable("FrontCable", Gen.Mat(Gen.Hex(0x2b2f37), 0f, 0.3f), 0.0045f,
+                new[] { new Vector3(0.208f, 0.06f, -0.07f), new Vector3(0.16f, 0.07f, -0.078f), new Vector3(0.11f, 0.085f, -0.08f) },
+                new Vector3(0.075f, 0.1f, -0.0775f), new Vector3(0.06f, 0.075f, -0.04f), conn,
+                () => sim.frontHeaderOn ? 1f : 0f, 0.015f);
+
+            // CPU fan cable.
+            var fconn = new GameObject("FanConnector").transform;
+            fconn.SetParent(root, false);
+            Gen.Box(fconn, "Block", Vector3.zero, new Vector3(0.02f, 0.007f, 0.007f), Gen.Mat(Gen.Hex(0x23252b), 0f, 0.4f));
+            cpuFanCableRig = Cable("CpuFanCable", Gen.Mat(Gen.Hex(0x1b1d22), 0f, 0.3f), 0.0025f,
+                new[] { new Vector3(-0.07f, 0.327f, 0.0f), new Vector3(-0.07f, 0.334f, -0.03f) },
+                new Vector3(-0.07f, 0.34f, -0.0795f), new Vector3(-0.03f, 0.3f, -0.02f), fconn,
+                () => sim.cpuFanConnected ? 1f : 0f, 0.02f);
+
+            // Decorative: 24-pin and GPU power cables.
+            var sleeve = Gen.Mat(Gen.Hex(0x15171c), 0f, 0.25f);
+            Cable("Atx24", sleeve, 0.009f, new[] { new Vector3(0.0f, 0.075f, -0.07f), new Vector3(0.09f, 0.09f, -0.078f), new Vector3(0.128f, 0.15f, -0.08f) },
+                new Vector3(0.108f, 0.2f, -0.078f), new Vector3(0.108f, 0.2f, -0.078f), null, () => 1f, 0f);
+        }
+
+        void BuildMonitor()
+        {
+            var mon = Part(PartId.Monitor, root, "Monitor", new Vector3(-0.72f, 0.0f, -0.2f));
+            var t = mon.transform;
+            Gen.Box(t, "Base", new Vector3(0, 0.006f, 0), new Vector3(0.2f, 0.012f, 0.14f), darkMetal);
+            Gen.Box(t, "Neck", new Vector3(0, 0.1f, -0.01f), new Vector3(0.04f, 0.2f, 0.02f), darkMetal);
+            Gen.Box(t, "Bezel", new Vector3(0, 0.3f, 0), new Vector3(0.56f, 0.32f, 0.024f), Gen.Mat(Gen.Hex(0x101216), 0.4f, 0.4f));
+            var screen = Gen.Box(t, "Screen", new Vector3(0, 0.3f, 0.0125f), new Vector3(0.54f, 0.30f, 0.0008f), Gen.Mat(Color.white, 0f, 0.7f, 1f));
+            Gen.NoHighlight(screen);
+            screenRenderer = screen.GetComponent<Renderer>();
+            Col(t, new Vector3(0, 0.3f, 0), new Vector3(0.58f, 0.34f, 0.05f));
+            screenTitle = Gen.Label(t, "", 0.05f, Color.white, new Vector3(0, 0.34f, 0.0135f));
+            screenBody = Gen.Label(t, "", 0.028f, Color.white, new Vector3(0, 0.28f, 0.0135f));
+            screenSmall = Gen.Label(t, "", 0.02f, new Color(1, 1, 1, 0.75f), new Vector3(0, 0.22f, 0.0135f));
+        }
+
+        // ---- per-frame sync ----
+
+        public void ShowBoot(BootInfo info)
+        {
+            lastBoot = info;
+            bootTime = 0f;
+            hasBooted = true;
+        }
+
+        void Update()
+        {
+            if (sim == null) return;
+            float dt = Time.deltaTime;
+            float time = Time.time;
+
+            // Glass panel: slides out and shrinks away when removed.
+            panelT = Mathf.MoveTowards(panelT, sim.panelOpen ? 1f : 0f, dt * 3f);
+            float s = Smooth(panelT);
+            panel.localPosition = new Vector3(0, 0.23f + s * 0.02f, 0.1045f + s * 0.45f);
+            panel.localScale = Vector3.one * Mathf.Lerp(1f, 0.001f, Mathf.Clamp01((panelT - 0.6f) / 0.4f));
+            panel.gameObject.SetActive(panelT < 0.999f);
+            panelCollider.enabled = !sim.panelOpen;
+
+            rockerT = Mathf.MoveTowards(rockerT, sim.psuSwitchOn ? 1f : 0f, dt * 8f);
+            rocker.localRotation = Quaternion.Euler(Mathf.Lerp(-16f, 16f, rockerT), 0, 0);
+
+            // RAM sticks and clips.
+            for (int i = 0; i < 4; i++)
+            {
+                var slot = sim.ram[i];
+                stick[i].gameObject.SetActive(slot.state != RamState.Empty);
+                stickLoose[i] = Mathf.MoveTowards(stickLoose[i], slot.state == RamState.Loose ? 1f : 0f, dt * 3f);
+                float l = Smooth(stickLoose[i]);
+                stick[i].localPosition = new Vector3(0, l * 0.007f, 0.023f + l * 0.012f);
+                stick[i].localRotation = Quaternion.Euler(l * 6f, 0, 0);
+                clipT[i] = Mathf.MoveTowards(clipT[i], slot.clipsOpen || slot.state == RamState.Loose ? 1f : 0f, dt * 5f);
+                clipTop[i].localRotation = Quaternion.Euler(Smooth(clipT[i]) * 38f, 0, 0);
+                clipBottom[i].localRotation = Quaternion.Euler(-Smooth(clipT[i]) * 38f, 0, 0);
+                slotKey[i].gameObject.SetActive(sim.handRamGb > 0 && slot.state == RamState.Empty);
+            }
+            handStick.gameObject.SetActive(sim.handRamGb > 0);
+            if (sim.handRamGb > 0)
+            {
+                handStick.localPosition = new Vector3(0.03f, 0.40f + Mathf.Sin(time * 2f) * 0.004f, 0.045f);
+                handStick.localRotation = Quaternion.Euler(0, Mathf.Sin(time * 1.2f) * 10f, 0);
+                handNotch.localPosition = new Vector3(0, sim.handNotchAligned ? -0.02f : 0.02f, -0.0155f);
+            }
+
+            // GPU lifts at one end when loose.
+            gpuT = Mathf.MoveTowards(gpuT, sim.gpuSeated ? 1f : 0f, dt * 3f);
+            float g = 1f - Smooth(gpuT);
+            gpuBody.localPosition = new Vector3(-0.05f, 0.145f + g * 0.006f, -0.04f + g * 0.012f);
+            gpuBody.localRotation = Quaternion.Euler(0, 0, g * 2.8f);
+
+            // CPU cooler: lifts away when removed, paste shows underneath.
+            coolerT = Mathf.MoveTowards(coolerT, sim.coolerMounted ? 1f : 0f, dt * 2.5f);
+            float c = 1f - Smooth(coolerT);
+            coolerBody.localPosition = new Vector3(-0.07f + c * 0.0f, 0.268f + c * 0.07f, c * 0.2f);
+            coolerBody.localRotation = Quaternion.Euler(c * -25f, 0, 0);
+            paste.gameObject.SetActive(!sim.coolerMounted && sim.paste != PasteState.None);
+            if (paste.gameObject.activeSelf)
+            {
+                (float d, Color col) look = sim.paste switch
+                {
+                    PasteState.Dry => (0.03f, Gen.Hex(0xa39680)),
+                    PasteState.Good => (0.028f, Gen.Hex(0xc9ced4)),
+                    PasteState.Small => (0.011f, Gen.Hex(0xdfe3e8)),
+                    _ => (0.036f, Gen.Hex(0xdfe3e8)),
+                };
+                paste.localScale = new Vector3(look.d, 0.0008f, look.d);
+                var pb = new MaterialPropertyBlock();
+                pb.SetColor(Gen.BaseColorId, look.col);
+                pasteRenderer.SetPropertyBlock(pb);
+            }
+
+            foreach (var cable in cables) UpdateCable(cable, dt);
+            if (cpuFanCableRig != null) cpuFanCableRig.filter.gameObject.SetActive(sim.coolerMounted);
+
+            // Fans spin faster when clean and run only when the PC runs.
+            foreach (var f in fans)
+            {
+                float dust = f.dust();
+                float target = f.spins() ? f.rpm * (1f - 0.7f * Mathf.Clamp01(dust)) / 60f * 360f : 0f;
+                f.speed = Mathf.Lerp(f.speed, target, 1f - Mathf.Exp(-2.5f * dt));
+                if (f.rotor != null) f.rotor.Rotate(0, 0, -f.speed * dt * 0.35f, Space.Self);
+                if (f.dustRenderer != null)
+                {
+                    f.dustBlock.SetColor(Gen.BaseColorId, new Color(1, 1, 1, Mathf.Clamp01(dust) * 0.95f));
+                    f.dustRenderer.SetPropertyBlock(f.dustBlock);
+                }
+            }
+
+            // RGB lights: a slow rainbow while the PC runs, dim when it is off.
+            for (int i = 0; i < rgb.Count; i++)
+            {
+                if (rgb[i] == null) continue;
+                var col = sim.running ? Led(time * 0.15f + i * 0.07f) : Color.black;
+                ledBlock.SetColor(Gen.EmissionId, col * 1.6f);
+                ledBlock.SetColor(Gen.BaseColorId, sim.running ? col : new Color(0.08f, 0.08f, 0.09f));
+                rgb[i].SetPropertyBlock(ledBlock);
+            }
+            var ledColor = sim.running ? new Color(0.2f, 1f, 0.45f) : sim.PowerReachesBoard ? new Color(0.9f, 0.3f, 0.1f) : Color.black;
+            ledBlock.SetColor(Gen.EmissionId, ledColor * 1.5f);
+            ledBlock.SetColor(Gen.BaseColorId, ledColor);
+            powerLed.GetComponent<Renderer>().SetPropertyBlock(ledBlock);
+
+            UpdateMonitor(dt);
+        }
+
+        void UpdateMonitor(float dt)
+        {
+            bootTime += dt;
+            Color screen;
+            string title = "", body = "", small = "";
+            if (!sim.running || !hasBooted)
+            {
+                screen = new Color(0.02f, 0.025f, 0.03f);
+                if (!sim.running && sim.PowerReachesBoard && hasBooted && lastBoot.kind == BootKind.Overheat) { title = "!"; body = "Apagado por temperatura"; screen = new Color(0.25f, 0.04f, 0.04f); }
+            }
+            else if (bootTime < 1.4f)
+            {
+                screen = new Color(0.02f, 0.03f, 0.05f);
+                title = "POST";
+                body = bootTime < 0.7f ? "Comprobando memoria..." : "Iniciando sistema...";
+                small = sim.InstalledRamGb + " GB RAM";
+            }
+            else if (sim.video != VideoPort.Gpu)
+            {
+                screen = new Color(0.05f, 0.1f, 0.35f);
+                title = "Sin señal";
+                body = "Comprueba el cable de video";
+            }
+            else
+            {
+                screen = new Color(0.08f, 0.42f, 0.5f);
+                title = "Taller PC";
+                body = "Todo en orden";
+                small = sim.InstalledRamGb + " GB RAM · " + Mathf.RoundToInt(sim.temp) + " °C";
+            }
+            screenBlock.SetColor(Gen.EmissionId, screen * 1.2f);
+            screenBlock.SetColor(Gen.BaseColorId, screen);
+            screenRenderer.SetPropertyBlock(screenBlock);
+            screenTitle.text = title;
+            screenBody.text = body;
+            screenSmall.text = small;
+        }
+
+        // ---- camera presets ----
+
+        public struct View
+        {
+            public Vector3 target;
+            public float yaw, pitch, distance;
+        }
+
+        /// <summary>Where the camera should look for a part. Yaw 0 looks through the glass, 90 at the front, -90 at the rear.</summary>
+        public static View ViewFor(PartId? part)
+        {
+            if (part == null) return new View { target = new Vector3(-0.01f, 0.22f, 0f), yaw = 24f, pitch = 16f, distance = 2.0f };
+            switch (part.Value)
+            {
+                case PartId.Ram1: case PartId.Ram2: case PartId.Ram3: case PartId.Ram4:
+                    return new View { target = new Vector3(0.03f, 0.27f, -0.06f), yaw = 8f, pitch = 8f, distance = 0.62f };
+                case PartId.CpuCooler: case PartId.CpuFan: case PartId.CpuFanHeader:
+                    return new View { target = new Vector3(-0.07f, 0.27f, -0.03f), yaw = 10f, pitch = 12f, distance = 0.5f };
+                case PartId.Gpu:
+                    return new View { target = new Vector3(-0.05f, 0.145f, -0.03f), yaw = 12f, pitch = 14f, distance = 0.6f };
+                case PartId.FrontHeader:
+                    return new View { target = new Vector3(0.08f, 0.1f, -0.07f), yaw = 15f, pitch = 10f, distance = 0.4f };
+                case PartId.Motherboard:
+                    return new View { target = new Vector3(-0.04f, 0.215f, -0.05f), yaw = 10f, pitch = 10f, distance = 0.8f };
+                case PartId.FanFront: case PartId.PowerButton:
+                    return new View { target = new Vector3(0.2f, 0.25f, 0f), yaw = 78f, pitch = 14f, distance = 0.8f };
+                case PartId.FanRear:
+                    return new View { target = new Vector3(-0.2f, 0.3f, 0f), yaw = -75f, pitch = 14f, distance = 0.8f };
+                case PartId.PowerCable: case PartId.PsuSwitch:
+                    return new View { target = new Vector3(-0.4f, 0.05f, 0.05f), yaw = -62f, pitch = 20f, distance = 0.9f };
+                case PartId.VideoCable:
+                    return new View { target = new Vector3(-0.3f, 0.18f, -0.1f), yaw = -62f, pitch = 18f, distance = 1.0f };
+                case PartId.Monitor:
+                    return new View { target = new Vector3(-0.72f, 0.28f, -0.2f), yaw = 5f, pitch = 8f, distance = 1.1f };
+                case PartId.Psu: case PartId.PsuFan:
+                    return new View { target = new Vector3(-0.1f, 0.05f, 0.05f), yaw = 15f, pitch = 14f, distance = 0.7f };
+                default:
+                    return new View { target = new Vector3(-0.01f, 0.22f, 0f), yaw = 24f, pitch = 16f, distance = 2.0f };
+            }
+        }
+    }
+}

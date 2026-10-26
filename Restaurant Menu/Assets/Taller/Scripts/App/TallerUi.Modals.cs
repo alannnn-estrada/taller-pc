@@ -1,0 +1,326 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+using static Taller.UiH;
+
+namespace Taller
+{
+    public partial class TallerUi
+    {
+        RectTransform modalRoot, modalCard;
+        CanvasGroup modalGroup;
+        Coroutine modalRun;
+        bool modalClosable = true;
+
+        void BuildModalLayer()
+        {
+            modalRoot = Box(canvasRt, "Modal", new Color(0.02f, 0.04f, 0.09f, 0.72f));
+            modalRoot.GetComponent<Image>().raycastTarget = true;
+            Stretch(modalRoot);
+            var dim = modalRoot.gameObject.AddComponent<Button>();
+            dim.targetGraphic = modalRoot.GetComponent<Image>();
+            dim.transition = Selectable.Transition.None;
+            dim.onClick.AddListener(() => { if (modalClosable) CloseModal(); });
+            modalGroup = modalRoot.gameObject.AddComponent<CanvasGroup>();
+            modalGroup.alpha = 0f;
+            modalGroup.blocksRaycasts = false;
+
+            modalCard = Box(modalRoot, "Card", Panel, UiKit.Rounded, 56);
+            modalCard.GetComponent<Image>().raycastTarget = true;
+            modalCard.anchorMin = modalCard.anchorMax = new Vector2(0.5f, 0.5f);
+            modalCard.pivot = new Vector2(0.5f, 0.5f);
+            modalCard.sizeDelta = new Vector2(920, 0);
+            VGroup(modalCard, 24, new RectOffset(52, 52, 48, 48));
+            modalCard.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var swallow = modalCard.gameObject.AddComponent<Button>();
+            swallow.targetGraphic = modalCard.GetComponent<Image>();
+            swallow.transition = Selectable.Transition.None;
+            modalRoot.gameObject.SetActive(false);
+        }
+
+        public void ShowModal(Action<RectTransform> fill, bool closable = true)
+        {
+            Clear(modalCard);
+            modalClosable = closable;
+            fill(modalCard);
+            modalRoot.gameObject.SetActive(true);
+            modalGroup.blocksRaycasts = true;
+            if (modalRun != null) StopCoroutine(modalRun);
+            modalRun = StartCoroutine(ModalIn());
+        }
+
+        IEnumerator ModalIn()
+        {
+            StartCoroutine(UiAnim.Pop(modalCard, 0.9f, 0.35f));
+            yield return UiAnim.Fade(modalGroup, 1f, 0.2f);
+        }
+
+        public void CloseModal()
+        {
+            if (modalRoot == null || !modalRoot.gameObject.activeSelf) return;
+            if (modalRun != null) StopCoroutine(modalRun);
+            modalGroup.blocksRaycasts = false;
+            modalRun = StartCoroutine(ModalOut());
+        }
+
+        IEnumerator ModalOut()
+        {
+            yield return UiAnim.Fade(modalGroup, 0f, 0.16f);
+            modalRoot.gameObject.SetActive(false);
+        }
+
+        // ---- tutorial ----
+
+        static readonly (string title, string body, int icon)[] Pages =
+        {
+            ("Toca una pieza", "Toca cualquier parte de la PC para ver qué es y qué puedes hacer con ella. Arrastra para girar y pellizca para acercar.", 0),
+            ("Seguridad primero", "Antes de abrir: apaga la fuente, desconecta el cable y toca el metal del gabinete. Los avisos rojos te dicen qué riesgo corriste.", 1),
+            ("Revisa, repara y prueba", "Usa «Revisar» para investigar. Cuando creas haber encontrado la causa, repárala y pulsa «Encender». Equivocarte aquí no rompe nada real.", 2),
+        };
+
+        public void ShowTutorial(int page = 0)
+        {
+            ShowModal(card =>
+            {
+                var (title, body, icon) = Pages[page];
+                var sprite = icon == 0 ? Icons.Eye : icon == 1 ? Icons.Shield : Icons.Bulb;
+                var badge = Box(card, "Badge", WithAlpha(Teal, 0.18f), UiKit.Circle);
+                Le(badge.gameObject, 170, 170);
+                var ic = Icon(badge, sprite, Teal, 90);
+                ic.rectTransform.anchorMin = ic.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+                ic.rectTransform.sizeDelta = new Vector2(90, 90);
+                var hold = Node("Holder", card);
+                Le(hold.gameObject, -1, 170);
+                badge.SetParent(hold, false);
+                badge.anchorMin = badge.anchorMax = new Vector2(0.5f, 0.5f);
+                badge.sizeDelta = new Vector2(170, 170);
+                badge.anchoredPosition = Vector2.zero;
+                Txt(card, title, 56, Ink, TextAnchor.MiddleCenter, Face.Title);
+                var t = Txt(card, body, 36, Muted, TextAnchor.UpperCenter);
+                Le(t.gameObject, -1, 200);
+                var dots = Node("Dots", card);
+                Le(dots.gameObject, -1, 30);
+                HGroup(dots, 14, null, TextAnchor.MiddleCenter);
+                for (int i = 0; i < Pages.Length; i++) Le(Box(dots, "Dot", i == page ? Teal : Line, UiKit.Circle).gameObject, 18, 18);
+                bool last = page == Pages.Length - 1;
+                var next = Btn(card, "Next", last ? "¡A jugar!" : "Siguiente", 42, Teal, Navy, 44, () =>
+                {
+                    if (last) { app.MarkTutorialSeen(); CloseModal(); }
+                    else ShowTutorial(page + 1);
+                }, null, Face.Title);
+                Le(next.gameObject, -1, 120);
+                if (!last)
+                {
+                    var skip = Btn(card, "Skip", "Omitir", 32, Color.clear, Muted, 30, () => { app.MarkTutorialSeen(); CloseModal(); });
+                    Le(skip.gameObject, -1, 80);
+                }
+            });
+        }
+
+        // ---- pause and objectives ----
+
+        void ShowPause()
+        {
+            ShowModal(card =>
+            {
+                Txt(card, "Pausa", 60, Ink, TextAnchor.MiddleCenter, Face.Title);
+                var resume = Btn(card, "Resume", "Continuar", 42, Teal, Navy, 44, CloseModal, Icons.Play, Face.Title);
+                Le(resume.gameObject, -1, 120);
+                var restart = Btn(card, "Restart", "Reiniciar caso", 38, PanelHi, Ink, 44, () => { CloseModal(); app.Retry(); }, Icons.Refresh);
+                Le(restart.gameObject, -1, 110);
+                var sound = Btn(card, "Sound", app.audio.enabledSounds ? "Sonido activado" : "Sonido apagado", 36, PanelHi, Ink, 44, () => { app.ToggleSound(); ShowPause(); }, app.audio.enabledSounds ? Icons.Sound : Icons.Mute);
+                Le(sound.gameObject, -1, 110);
+                var quit = Btn(card, "Quit", "Salir al menú", 38, PanelHi, Red, 44, () => { CloseModal(); app.ShowLevels(); });
+                Le(quit.gameObject, -1, 110);
+            });
+        }
+
+        void ShowObjectives()
+        {
+            var level = app.level;
+            var session = app.session;
+            ShowModal(card =>
+            {
+                Txt(card, "CASO " + level.number, 26, Teal, TextAnchor.MiddleLeft, Face.Mono);
+                Txt(card, level.title, 54, Ink, TextAnchor.MiddleLeft, Face.Title);
+                Txt(card, level.goal, 34, Muted, TextAnchor.UpperLeft);
+                Txt(card, "SUGERENCIAS", 24, Amber, TextAnchor.MiddleLeft, Face.Mono);
+                for (int i = 0; i < level.steps.Length; i++)
+                {
+                    var row = Node("Step", card);
+                    HGroup(row, 18, null, TextAnchor.UpperLeft);
+                    var n = Box(row, "N", PanelHi, UiKit.Circle);
+                    Le(n.gameObject, 52, 52);
+                    Stretch(Txt(n, (i + 1).ToString(), 28, Ink, TextAnchor.MiddleCenter, Face.Mono).rectTransform);
+                    Le(Txt(row, level.steps[i], 33, Ink, TextAnchor.MiddleLeft).gameObject, -1, -1, 1);
+                }
+                if (session.hintsUsed > 0)
+                {
+                    Txt(card, "PISTAS USADAS", 24, Amber, TextAnchor.MiddleLeft, Face.Mono);
+                    for (int i = 0; i < session.hintsUsed; i++) Txt(card, (i + 1) + ". " + level.hints[i], 30, Muted, TextAnchor.UpperLeft);
+                }
+                var close = Btn(card, "Close", "Cerrar", 38, Teal, Navy, 44, CloseModal, null, Face.Title);
+                Le(close.gameObject, -1, 112);
+            });
+        }
+
+        // ---- cleaning tool chooser ----
+
+        void ShowToolModal(PartId part)
+        {
+            var tools = new[]
+            {
+                (CleanTool.CompressedAir, "Aire comprimido", "Ráfagas cortas, sin tocar las piezas."),
+                (CleanTool.AntistaticBrush, "Brocha antiestática", "Suave, no genera estática."),
+                (CleanTool.Vacuum, "Aspiradora", "Potente y rápida."),
+                (CleanTool.WetCloth, "Trapo húmedo", "Para quitar la suciedad pegada."),
+            };
+            ShowModal(card =>
+            {
+                Txt(card, "¿Con qué lo limpias?", 54, Ink, TextAnchor.MiddleLeft, Face.Title);
+                Txt(card, "Piensa en la estática y en la humedad.", 32, Muted, TextAnchor.MiddleLeft);
+                foreach (var (tool, name, hint) in tools)
+                {
+                    var t = tool;
+                    var b = Btn(card, "Tool_" + t, "", 30, PanelHi, Ink, 36, () => { CloseModal(); app.Perform(ActionId.Clean, part, (int)t); });
+                    Le(b.gameObject, -1, 130);
+                    var col = Node("Col", b.GetComponent<RectTransform>());
+                    Stretch(col);
+                    VGroup(col, 4, new RectOffset(36, 30, 18, 14), TextAnchor.MiddleLeft);
+                    Txt(col, name, 38, Ink, TextAnchor.MiddleLeft, Face.Title);
+                    Txt(col, hint, 28, Muted, TextAnchor.MiddleLeft);
+                }
+                var cancel = Btn(card, "Cancel", "Cancelar", 32, Color.clear, Muted, 30, CloseModal);
+                Le(cancel.gameObject, -1, 80);
+            });
+        }
+
+        // ---- result ----
+
+        RectTransform resultBody, confetti;
+
+        void BuildResult()
+        {
+            var s = NewScreen(AppScreen.Result, canvasRt);
+            var bg = Box(s.rt, "Bg", Navy);
+            Stretch(bg);
+            confetti = Node("Confetti", s.rt);
+            Stretch(confetti);
+            var sf = Node("Safe", s.rt);
+            sf.anchorMin = safe.anchorMin;
+            sf.anchorMax = safe.anchorMax;
+            sf.offsetMin = sf.offsetMax = Vector2.zero;
+            var scroll = ScrollList(sf, "Scroll", out resultBody, 28, new RectOffset(48, 48, 40, 60));
+            Stretch(scroll);
+        }
+
+        void RefreshResult()
+        {
+            var session = app.session;
+            if (session == null) return;
+            Clear(resultBody);
+            Clear(confetti);
+            var l = app.level;
+
+            Txt(resultBody, "¡CASO RESUELTO!", 30, Teal, TextAnchor.MiddleCenter, Face.Mono);
+            Txt(resultBody, l.title, 74, Ink, TextAnchor.MiddleCenter, Face.Title);
+            Txt(resultBody, l.customerName + " ya puede usar su PC.", 36, Muted, TextAnchor.MiddleCenter);
+
+            var starsRow = Node("Stars", resultBody);
+            Le(starsRow.gameObject, -1, 190);
+            HGroup(starsRow, 24, null, TextAnchor.MiddleCenter);
+            var icons = new List<RectTransform>();
+            for (int i = 0; i < 3; i++)
+            {
+                var ic = Icon(starsRow, i < session.stars ? Icons.Star : Icons.StarRing, i < session.stars ? Amber : Line, 170);
+                ic.rectTransform.localScale = Vector3.zero;
+                icons.Add(ic.rectTransform);
+            }
+            var score = Txt(resultBody, "0", 130, Ink, TextAnchor.MiddleCenter, Face.Mono);
+            Txt(resultBody, "PUNTOS", 26, Muted, TextAnchor.MiddleCenter, Face.Mono);
+            StartCoroutine(ResultRoutine(icons, score, session));
+
+            var card = Box(resultBody, "Breakdown", Panel, UiKit.Rounded, 44);
+            VGroup(card, 12, new RectOffset(40, 40, 34, 36));
+            Txt(card, "CÓMO TE FUE", 24, Amber, TextAnchor.MiddleLeft, Face.Mono);
+            Line2(card, "Puntaje inicial", "+100", Green);
+            foreach (var e in session.log) Line2(card, e.text, e.delta.ToString(), e.delta < 0 ? Red : Green);
+            if (session.log.Count == 0) Txt(card, "Sin errores: ¡trabajo limpio!", 32, Green, TextAnchor.MiddleLeft, Face.BodyBold);
+
+            var learned = Box(resultBody, "Learned", Panel, UiKit.Rounded, 44);
+            VGroup(learned, 16, new RectOffset(40, 40, 34, 36));
+            Txt(learned, "LO QUE APRENDISTE", 24, Teal, TextAnchor.MiddleLeft, Face.Mono);
+            foreach (var point in l.learned)
+            {
+                var row = Node("Row", learned);
+                HGroup(row, 18, null, TextAnchor.UpperLeft);
+                Icon(row, Icons.Check, Teal, 40);
+                Le(Txt(row, point, 33, Ink, TextAnchor.UpperLeft).gameObject, -1, -1, 1);
+            }
+
+            bool hasNext = l.number < Levels.All.Length;
+            var next = Btn(resultBody, "Next", hasNext ? "Siguiente caso" : "Ver los casos", 46, Teal, Navy, 48, () => app.NextLevel(), Icons.Play, Face.Title);
+            Le(next.gameObject, -1, 140);
+            var retry = Btn(resultBody, "Retry", "Repetir para mejorar", 36, PanelHi, Ink, 44, () => app.Retry(), Icons.Refresh);
+            Le(retry.gameObject, -1, 110);
+            var menu = Btn(resultBody, "Menu", "Menú de casos", 34, Color.clear, Muted, 40, () => app.ShowLevels());
+            Le(menu.gameObject, -1, 90);
+            StartCoroutine(ConfettiRoutine());
+        }
+
+        void Line2(Transform parent, string left, string right, Color rightColor)
+        {
+            var row = Node("Line", parent);
+            HGroup(row, 12, null, TextAnchor.MiddleLeft);
+            Le(Txt(row, left, 31, Ink, TextAnchor.MiddleLeft).gameObject, -1, -1, 1);
+            Txt(row, right, 33, rightColor, TextAnchor.MiddleRight, Face.Mono);
+        }
+
+        IEnumerator ResultRoutine(List<RectTransform> stars, Text score, Session session)
+        {
+            yield return new WaitForSecondsRealtime(0.45f);
+            for (int i = 0; i < stars.Count; i++)
+            {
+                if (stars[i] == null) yield break;
+                if (i < session.stars) app.audio.Play("tap");
+                yield return UiAnim.Pop(stars[i], 0f, 0.5f);
+                yield return new WaitForSecondsRealtime(0.12f);
+            }
+            yield return UiAnim.Count(score, 0, session.score, "", "", 0.9f);
+        }
+
+        IEnumerator ConfettiRoutine()
+        {
+            var colors = new[] { Teal, Amber, Red, Hex(0x7B8CDE), Green, Ink };
+            var pieces = new List<(RectTransform rt, float speed, float spin, float sway, float phase)>();
+            for (int i = 0; i < 46; i++)
+            {
+                var rt = Box(confetti, "Piece", colors[i % colors.Length]);
+                float w = UnityEngine.Random.Range(14f, 28f);
+                rt.sizeDelta = new Vector2(w, w * UnityEngine.Random.Range(0.4f, 1.1f));
+                rt.anchorMin = rt.anchorMax = new Vector2(UnityEngine.Random.value, 1f);
+                rt.anchoredPosition = new Vector2(0, UnityEngine.Random.Range(0f, 700f));
+                pieces.Add((rt, UnityEngine.Random.Range(380f, 760f), UnityEngine.Random.Range(-260f, 260f), UnityEngine.Random.Range(20f, 90f), UnityEngine.Random.value * 6f));
+            }
+            float time = 0f;
+            while (time < 5f && app.screen == AppScreen.Result)
+            {
+                time += Time.unscaledDeltaTime;
+                foreach (var p in pieces)
+                {
+                    if (p.rt == null) continue;
+                    var pos = p.rt.anchoredPosition;
+                    pos.y -= p.speed * Time.unscaledDeltaTime;
+                    pos.x = Mathf.Sin(time * 2f + p.phase) * p.sway;
+                    p.rt.anchoredPosition = pos;
+                    p.rt.Rotate(0, 0, p.spin * Time.unscaledDeltaTime);
+                }
+                yield return null;
+            }
+            Clear(confetti);
+        }
+    }
+}

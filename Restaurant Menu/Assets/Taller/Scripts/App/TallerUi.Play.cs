@@ -1,0 +1,445 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+using static Taller.UiH;
+
+namespace Taller
+{
+    public partial class TallerUi
+    {
+        // HUD pieces
+        Text levelTag, levelTitle, scoreText, powerLabel, tempText, arText, hintCostText;
+        Image arIcon, powerIcon, tempFill;
+        RectTransform chipsRow, tempBar, sheet, sheetContent, dock, arBanner, scorePill;
+        Button powerButton;
+        RectTransform toast, bootCard;
+        Image toastBar;
+        Text toastText;
+        CanvasGroup toastGroup, bootGroup;
+        Coroutine toastRun, bootRun;
+        int shownScore;
+        float dockHeight;
+        readonly Dictionary<PartId, (string text, Tone tone)> notes = new();
+
+        // ---- build ----
+
+        void BuildPlay()
+        {
+            var s = NewScreen(AppScreen.Play, canvasRt);
+            var sf = Node("Safe", s.rt);
+            sf.anchorMin = safe.anchorMin;
+            sf.anchorMax = safe.anchorMax;
+            sf.offsetMin = sf.offsetMax = Vector2.zero;
+
+            // top bar
+            var menu = Btn(sf, "Menu", "", 40, Glass, Ink, 48, ShowPause, Icons.Menu);
+            Place(menu.GetComponent<RectTransform>(), new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -20), new Vector2(96, 96));
+            var titleChip = Box(sf, "Title", Glass, UiKit.Rounded, 48);
+            Place(titleChip, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-30, -20), new Vector2(430, 96));
+            VGroup(titleChip, 0, new RectOffset(30, 20, 10, 10), TextAnchor.MiddleLeft);
+            levelTag = Txt(titleChip, "NIVEL 1", 22, Teal, TextAnchor.MiddleLeft, Face.Mono);
+            levelTitle = Txt(titleChip, "", 32, Ink, TextAnchor.MiddleLeft, Face.Title);
+            scorePill = Box(sf, "Score", Glass, UiKit.Rounded, 48);
+            Place(scorePill, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-136, -20), new Vector2(208, 96));
+            HGroup(scorePill, 10, new RectOffset(22, 22, 0, 0), TextAnchor.MiddleCenter);
+            Icon(scorePill, Icons.Star, Amber, 44);
+            scoreText = Txt(scorePill, "100", 40, Ink, TextAnchor.MiddleCenter, Face.Mono);
+            var ar = Btn(sf, "Mode", "", 40, Glass, Ink, 48, () => app.ToggleMode(), Icons.Cube);
+            Place(ar.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-24, -20), new Vector2(96, 96));
+            arIcon = ar.GetComponentsInChildren<Image>().Last();
+
+            // safety chips + temperature
+            chipsRow = Node("Chips", sf);
+            Place(chipsRow, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -132), new Vector2(1040, 64));
+            HGroup(chipsRow, 10, null, TextAnchor.MiddleCenter);
+
+            tempBar = Box(sf, "Temp", Glass, UiKit.Rounded, 30);
+            Place(tempBar, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -208), new Vector2(720, 60));
+            Txt(tempBar, "CPU", 24, Muted, TextAnchor.MiddleLeft, Face.Mono).rectTransform.offsetMin = new Vector2(24, 0);
+            Fill((RectTransform)tempBar.GetChild(0), Vector2.zero, Vector2.one, new Vector2(24, 0), new Vector2(-24, 0));
+            var track = Box(tempBar, "Track", Line, UiKit.Rounded, 10);
+            Fill(track, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(100, -9), new Vector2(-150, 9));
+            var fill = Box(track, "Fill", Green, UiKit.Rounded, 10);
+            fill.anchorMin = Vector2.zero;
+            fill.anchorMax = new Vector2(0.3f, 1);
+            fill.offsetMin = fill.offsetMax = Vector2.zero;
+            tempFill = fill.GetComponent<Image>();
+            tempText = Txt(tempBar, "24 °C", 28, Ink, TextAnchor.MiddleRight, Face.Mono);
+            Fill(tempText.rectTransform, Vector2.zero, Vector2.one, new Vector2(0, 0), new Vector2(-24, 0));
+            tempBar.gameObject.SetActive(false);
+
+            // AR banner
+            arBanner = Box(sf, "ArBanner", Glass, UiKit.Rounded, 44);
+            Place(arBanner, new Vector2(0.5f, 0.55f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(880, 250));
+            VGroup(arBanner, 10, new RectOffset(40, 40, 30, 30), TextAnchor.MiddleCenter);
+            Txt(arBanner, "Apunta la cámara al marcador", 44, Ink, TextAnchor.MiddleCenter, Face.Title);
+            arText = Txt(arBanner, "Imprímelo desde la carpeta del proyecto (Resources/Taller/Marker.png).", 30, Muted, TextAnchor.MiddleCenter);
+            arBanner.gameObject.SetActive(false);
+
+            // dock
+            dock = Node("Dock", s.rt);
+            dockHeight = 190f;
+            dock.anchorMin = new Vector2(0, 0);
+            dock.anchorMax = new Vector2(1, 0);
+            dock.pivot = new Vector2(0.5f, 0);
+            var dockBg = Box(dock, "Bg", Glass, UiKit.Rounded, 56);
+            Stretch(dockBg);
+            dockBg.offsetMin = new Vector2(0, -80);
+            var row = Node("Row", dock);
+            Stretch(row);
+            HGroup(row, 16, new RectOffset(28, 28, 26, 24), TextAnchor.MiddleCenter, true);
+            var hint = Btn(row, "Hint", "Pista", 34, PanelHi, Amber, 44, OnHint, Icons.Bulb);
+            Le(hint.gameObject, -1, -1, 1);
+            hintCostText = Txt(hint.GetComponent<RectTransform>(), "", 22, Muted, TextAnchor.LowerCenter, Face.Mono);
+            Stretch(hintCostText.rectTransform);
+            hintCostText.rectTransform.offsetMin = new Vector2(0, 6);
+            var goals = Btn(row, "Goals", "Objetivos", 34, PanelHi, Ink, 44, ShowObjectives, Icons.List);
+            Le(goals.gameObject, -1, -1, 1);
+            powerButton = Btn(row, "Power", "Encender", 36, Teal, Navy, 44, OnPower, Icons.Power, Face.Title);
+            Le(powerButton.gameObject, -1, -1, 1.5f);
+            powerIcon = powerButton.GetComponentsInChildren<Image>().Skip(1).First();
+            powerLabel = powerButton.GetComponentInChildren<Text>();
+
+            // part sheet
+            sheet = Box(s.rt, "Sheet", Glass, UiKit.Rounded, 52);
+            sheet.anchorMin = new Vector2(0, 0);
+            sheet.anchorMax = new Vector2(1, 0);
+            sheet.pivot = new Vector2(0.5f, 0);
+            sheet.offsetMin = new Vector2(24, 0);
+            sheet.offsetMax = new Vector2(-24, 0);
+            sheet.GetComponent<Image>().raycastTarget = true;
+            VGroup(sheet);
+            sheet.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            sheetContent = Node("Content", sheet);
+            VGroup(sheetContent, 14, new RectOffset(36, 36, 30, 32));
+        }
+
+        void BuildToastLayer()
+        {
+            toast = Box(safe, "Toast", Glass, UiKit.Rounded, 40);
+            Place(toast, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -290), new Vector2(940, 0));
+            toast.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            VGroup(toast, 0, new RectOffset(54, 36, 26, 28), TextAnchor.MiddleLeft);
+            toastGroup = toast.gameObject.AddComponent<CanvasGroup>();
+            toastGroup.alpha = 0f;
+            toastGroup.blocksRaycasts = false;
+            var bar = Box(toast, "Bar", Teal, UiKit.Rounded, 8);
+            bar.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            bar.anchorMin = new Vector2(0, 0);
+            bar.anchorMax = new Vector2(0, 1);
+            bar.pivot = new Vector2(0, 0.5f);
+            bar.offsetMin = new Vector2(20, 22);
+            bar.offsetMax = new Vector2(28, -22);
+            toastBar = bar.GetComponent<Image>();
+            toastText = Txt(toast, "", 34, Ink, TextAnchor.MiddleLeft, Face.BodyBold);
+
+            bootCard = Box(safe, "BootCard", Glass, UiKit.Rounded, 44);
+            Place(bootCard, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -290), new Vector2(940, 0));
+            bootCard.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            bootGroup = bootCard.gameObject.AddComponent<CanvasGroup>();
+            bootGroup.alpha = 0f;
+            bootGroup.blocksRaycasts = false;
+        }
+
+        // ---- enter / refresh / update ----
+
+        void EnterPlay()
+        {
+            notes.Clear();
+            shownScore = app.session.score;
+            toastGroup.alpha = 0f;
+            bootGroup.alpha = 0f;
+            if (!app.tutorialSeen) StartCoroutine(DelayedTutorial());
+        }
+
+        IEnumerator DelayedTutorial()
+        {
+            yield return new WaitForSecondsRealtime(0.7f);
+            if (app.screen == AppScreen.Play) ShowTutorial();
+        }
+
+        void RefreshPlay()
+        {
+            var session = app.session;
+            if (session == null) return;
+            var sim = session.sim;
+            levelTag.text = "NIVEL " + app.level.number;
+            levelTitle.text = app.level.title;
+            if (shownScore != session.score)
+            {
+                StartCoroutine(UiAnim.Count(scoreText, shownScore, session.score, "", "", 0.5f));
+                if (session.score < shownScore) StartCoroutine(UiAnim.Shake(scorePill, 12f, 0.35f));
+                shownScore = session.score;
+            }
+            else scoreText.text = session.score.ToString();
+
+            arIcon.color = app.rig.Mode == ViewMode.Ar ? Teal : Ink;
+            arBanner.gameObject.SetActive(app.rig.Mode == ViewMode.Ar && !app.rig.Tracked);
+            if (arBanner.gameObject.activeSelf && app.rig.ArError != null)
+                arText.text = "No se pudo iniciar la cámara AR (" + app.rig.ArError + "). Revisa el permiso de cámara.";
+
+            BuildChips(sim);
+            tempBar.gameObject.SetActive(sim.running);
+            powerLabel.text = sim.running ? "Apagar" : "Encender";
+            powerIcon.color = Navy;
+            hintCostText.text = session.hintsUsed >= app.level.hints.Length ? "sin pistas" : "-" + Session.HintCost[session.hintsUsed] + " pts";
+            BuildSheet();
+        }
+
+        void UpdatePlay()
+        {
+            if (app == null || app.screen != AppScreen.Play || app.session == null) return;
+            var sim = app.session.sim;
+            if (sim.running)
+            {
+                float t = Mathf.InverseLerp(PcSim.Ambient, PcSim.ShutdownTemp, sim.temp);
+                tempFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(t), 1);
+                tempFill.color = sim.temp > PcSim.HotLimit ? Color.Lerp(Amber, Red, Mathf.InverseLerp(PcSim.HotLimit, PcSim.ShutdownTemp, sim.temp)) : Color.Lerp(Green, Amber, Mathf.InverseLerp(50f, PcSim.HotLimit, sim.temp));
+                tempText.text = Mathf.RoundToInt(sim.temp) + " °C";
+            }
+            float h = (sheet.gameObject.activeSelf ? sheet.rect.height : 0f) + dockHeight + BottomInset();
+            app.rig.SheetFraction = Mathf.Clamp01(h / Mathf.Max(canvasRt.rect.height, 1f));
+            dock.sizeDelta = new Vector2(0, dockHeight + BottomInset());
+            sheet.anchoredPosition = new Vector2(0, dockHeight + BottomInset() + 14);
+        }
+
+        void BuildChips(PcSim sim)
+        {
+            Clear(chipsRow);
+            Chip(sim.wallPlugged ? "Con corriente" : "Sin corriente", sim.wallPlugged ? Red : Green);
+            Chip(sim.grounded ? "Sin estática" : "Con estática", sim.grounded ? Green : Amber);
+            Chip(sim.panelOpen ? "Panel abierto" : "Panel cerrado", sim.panelOpen ? Hex(0x4A78C2) : Muted);
+            Chip(sim.running ? "Encendida" : "Apagada", sim.running ? Teal : Muted);
+        }
+
+        void Chip(string text, Color dot)
+        {
+            var chip = Pill(chipsRow, "Chip", Glass);
+            chip.GetComponent<HorizontalLayoutGroup>().padding = new RectOffset(20, 22, 8, 8);
+            chip.GetComponent<HorizontalLayoutGroup>().spacing = 10;
+            Le(Box(chip, "Dot", dot, UiKit.Circle).gameObject, 18, 18);
+            Le(Txt(chip, text, 26, Ink, TextAnchor.MiddleCenter, Face.BodyBold).gameObject, -1, -1, 0);
+        }
+
+        // ---- part sheet ----
+
+        void BuildSheet()
+        {
+            Clear(sheetContent);
+            sheet.gameObject.SetActive(true);
+            var session = app.session;
+            if (!app.selected.HasValue)
+            {
+                var row = Node("Empty", sheetContent);
+                Le(row.gameObject, -1, 110);
+                HGroup(row, 22, null, TextAnchor.MiddleLeft);
+                Icon(row, Icons.Eye, Teal, 56);
+                var t = Txt(row, session.sim.panelOpen
+                    ? "Toca una pieza del interior para revisarla o repararla."
+                    : "Toca una pieza de la PC. Para llegar al interior, quita el panel lateral.", 32, Muted, TextAnchor.MiddleLeft);
+                Le(t.gameObject, -1, -1, 1);
+                return;
+            }
+
+            var part = app.selected.Value;
+            var head = Node("Head", sheetContent);
+            Le(head.gameObject, -1, 80);
+            HGroup(head, 14, null, TextAnchor.MiddleLeft);
+            var name = Txt(head, PartInfo.Name(part), 46, Ink, TextAnchor.MiddleLeft, Face.Title);
+            Le(name.gameObject, -1, -1, 1);
+            var close = Btn(head, "Close", "", 30, PanelHi, Muted, 36, () => app.Select(null), Icons.Close);
+            Le(close.gameObject, 72, 72);
+
+            var about = Txt(sheetContent, PartInfo.About(part), 29, Muted, TextAnchor.UpperLeft);
+            Le(about.gameObject, -1, -1);
+
+            if (notes.TryGetValue(part, out var note))
+            {
+                var box = Box(sheetContent, "Note", WithAlpha(ToneColor(note.tone), 0.18f), UiKit.Rounded, 28);
+                VGroup(box, 0, new RectOffset(26, 26, 18, 20));
+                Txt(box, note.text, 30, Ink, TextAnchor.UpperLeft, Face.BodyBold);
+            }
+
+            var options = session.Options(part);
+            var grid = Node("Actions", sheetContent);
+            VGroup(grid, 12);
+            for (int i = 0; i < options.Count; i += 2)
+            {
+                var row = Node("Row", grid);
+                Le(row.gameObject, -1, 104);
+                HGroup(row, 12, null, TextAnchor.MiddleCenter, true);
+                ActionButton(row, options[i]);
+                if (i + 1 < options.Count) ActionButton(row, options[i + 1]);
+                else Le(Node("Spacer", row).gameObject, -1, -1, 1);
+            }
+        }
+
+        void ActionButton(Transform row, ActionOption opt)
+        {
+            bool primary = opt.primary && opt.enabled;
+            Color bg = !opt.enabled ? WithAlpha(Line, 0.55f) : primary ? Teal : PanelHi;
+            Color fg = !opt.enabled ? Muted : primary ? Navy : Ink;
+            string label = opt.enabled || string.IsNullOrEmpty(opt.note) ? opt.label : opt.label + "\n<size=22>" + opt.note + "</size>";
+            var icon = opt.id == ActionId.Inspect ? Icons.Eye : null;
+            var b = Btn(row, "Act_" + opt.id, label, 29, bg, fg, 32, () => OnAction(opt), icon);
+            b.interactable = true;
+            Le(b.gameObject, -1, -1, 1);
+            if (!opt.enabled) b.GetComponent<PressScale>().enabled = false;
+        }
+
+        void OnAction(ActionOption opt)
+        {
+            if (!opt.enabled)
+            {
+                ShowToast(opt.note ?? "Todavía no puedes hacer eso.", Tone.Info);
+                return;
+            }
+            if (opt.id == ActionId.Clean) app.Do(ActionId.Clean, -1);
+            else app.Do(opt.id);
+        }
+
+        void OnActed(Outcome o)
+        {
+            if (o.action == ActionId.Inspect && o.message != null) notes[o.part] = (o.message, o.tone);
+            else notes.Remove(o.part);
+            if (o.needsTool) ShowToolModal(o.part);
+            if (o.delta < 0) StartCoroutine(FloatDelta(o.delta));
+            if (o.booted) ShowBootCard(o.boot);
+            if (o.tone == Tone.Bad) StartCoroutine(UiAnim.Shake(sheet, 14f, 0.35f));
+            if (o.action == ActionId.PowerOff) HideBootCard();
+        }
+
+        IEnumerator FloatDelta(int delta)
+        {
+            var t = Txt(safe, delta.ToString(), 56, delta < 0 ? Red : Green, TextAnchor.MiddleCenter, Face.Mono);
+            Place(t.rectTransform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-170, -130), new Vector2(200, 70));
+            var g = t.gameObject.AddComponent<CanvasGroup>();
+            for (float e = 0; e < 1.1f; e += Time.unscaledDeltaTime)
+            {
+                t.rectTransform.anchoredPosition = new Vector2(-170, -130 - e * 70f);
+                g.alpha = 1f - Mathf.Clamp01((e - 0.5f) / 0.6f);
+                yield return null;
+            }
+            Destroy(t.gameObject);
+        }
+
+        // ---- dock actions ----
+
+        void OnPower()
+        {
+            var session = app.session;
+            if (session == null) return;
+            app.Perform(session.sim.running ? ActionId.PowerOff : ActionId.PowerOn, PartId.PowerButton);
+        }
+
+        void OnHint()
+        {
+            if (app.Hint(out var text, out var cost))
+            {
+                ShowModal(card =>
+                {
+                    Txt(card, "PISTA " + app.session.hintsUsed + " DE " + app.level.hints.Length, 26, Amber, TextAnchor.MiddleLeft, Face.Mono);
+                    Txt(card, text, 40, Ink, TextAnchor.UpperLeft);
+                    Txt(card, "−" + cost + " puntos", 28, Muted, TextAnchor.MiddleLeft, Face.Mono);
+                    var ok = Btn(card, "Ok", "Entendido", 38, Teal, Navy, 40, CloseModal, null, Face.Title);
+                    Le(ok.gameObject, -1, 112);
+                });
+            }
+            else ShowToast("Ya usaste todas las pistas de este caso.", Tone.Info);
+        }
+
+        // ---- toast and boot card ----
+
+        void ShowToast(string text, Tone tone)
+        {
+            if (app.screen != AppScreen.Play && app.screen != AppScreen.Levels) return;
+            toastText.text = text;
+            toastBar.color = ToneColor(tone);
+            if (toastRun != null) StopCoroutine(toastRun);
+            toastRun = StartCoroutine(ToastRoutine(2.6f + text.Length * 0.03f));
+        }
+
+        IEnumerator ToastRoutine(float hold)
+        {
+            bootCard.gameObject.SetActive(false);
+            toastGroup.alpha = 0f;
+            StartCoroutine(UiAnim.Slide(toast, new Vector2(0, -190), new Vector2(0, -250), 0.3f));
+            yield return UiAnim.Fade(toastGroup, 1f, 0.2f);
+            yield return new WaitForSecondsRealtime(hold);
+            yield return UiAnim.Fade(toastGroup, 0f, 0.35f);
+            bootCard.gameObject.SetActive(true);
+        }
+
+        void HideBootCard()
+        {
+            if (bootRun != null) StopCoroutine(bootRun);
+            bootGroup.alpha = 0f;
+        }
+
+        void ShowBootCard(BootInfo info)
+        {
+            if (bootRun != null) StopCoroutine(bootRun);
+            if (toastRun != null) StopCoroutine(toastRun);
+            toastGroup.alpha = 0f;
+            bootCard.gameObject.SetActive(true);
+            Clear(bootCard);
+            VGroupOnce(bootCard);
+            Color tone = info.Good ? Green : info.kind == BootKind.NoSignal || info.kind == BootKind.OkSingleChannel || info.kind == BootKind.OkHot ? Amber : Red;
+            string title = info.kind switch
+            {
+                BootKind.Ok => "Arranque correcto",
+                BootKind.OkHot => "Arranca, pero caliente",
+                BootKind.OkSingleChannel => "Arranca en canal único",
+                BootKind.NoSignal => "Enciende, sin imagen",
+                BootKind.Beeps => "Pitidos al arrancar",
+                BootKind.Overheat => "Se sobrecalienta",
+                BootKind.ButtonDead => "El botón no responde",
+                _ => "No enciende",
+            };
+            Txt(bootCard, "RESULTADO DE LA PRUEBA", 22, Muted, TextAnchor.MiddleLeft, Face.Mono);
+            Txt(bootCard, title, 46, tone, TextAnchor.MiddleLeft, Face.Title);
+            Txt(bootCard, info.text, 31, Ink, TextAnchor.UpperLeft);
+            var dots = new List<Image>();
+            if (!string.IsNullOrEmpty(info.beeps))
+            {
+                var row = Node("Beeps", bootCard);
+                Le(row.gameObject, -1, 70);
+                HGroup(row, 14, null, TextAnchor.MiddleLeft);
+                foreach (char c in info.beeps)
+                {
+                    var dot = Box(row, "Beep", Line, UiKit.Rounded, 20);
+                    Le(dot.gameObject, c == 'l' ? 120 : 40, 40);
+                    dots.Add(dot.GetComponent<Image>());
+                }
+                Txt(bootCard, "Corto = pitido breve · largo = pitido largo", 24, Muted, TextAnchor.MiddleLeft);
+            }
+            bootRun = StartCoroutine(BootRoutine(dots, info.beeps ?? "", tone));
+        }
+
+        void VGroupOnce(RectTransform rt)
+        {
+            var v = rt.GetComponent<VerticalLayoutGroup>();
+            if (v == null) v = VGroup(rt, 8, new RectOffset(46, 40, 26, 30));
+            else v.padding = new RectOffset(46, 40, 26, 30);
+        }
+
+        IEnumerator BootRoutine(List<Image> dots, string pattern, Color tone)
+        {
+            bootGroup.alpha = 0f;
+            StartCoroutine(UiAnim.Slide(bootCard, new Vector2(0, -190), new Vector2(0, -250), 0.3f));
+            yield return UiAnim.Fade(bootGroup, 1f, 0.2f);
+            for (int i = 0; i < dots.Count; i++)
+            {
+                dots[i].color = Red;
+                float len = pattern[i] == 'l' ? 0.45f : 0.12f;
+                yield return new WaitForSecondsRealtime(len);
+                dots[i].color = Amber;
+                yield return new WaitForSecondsRealtime(0.12f);
+            }
+            yield return new WaitForSecondsRealtime(dots.Count > 0 ? 6f : 5f);
+            yield return UiAnim.Fade(bootGroup, 0f, 0.4f);
+        }
+    }
+}

@@ -1,0 +1,52 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+.vite/
+.shots/
+*.log
+ar-debug.log
+
+# Secrets: never commit keys, tokens or signing material
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.token
+secrets/
+
+# Large binaries that belong in releases, not in git
+*.apk
+*.aab
+*.unitypackage
+*.tgz
+
+# OS and editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+*~
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Unity project (Restaurant Menu/): the project has its own .gitignore; these are safety nets
+/Restaurant Menu/Library/
+/Restaurant Menu/Temp/
+/Restaurant Menu/Obj/
+/Restaurant Menu/Logs/
+/Restaurant Menu/UserSettings/
+/Restaurant Menu/Builds/
+/Restaurant Menu/.utmp/
+/Restaurant Menu/QCAR/
+/Restaurant Menu/Assets/Resources/VuforiaConfiguration.asset*

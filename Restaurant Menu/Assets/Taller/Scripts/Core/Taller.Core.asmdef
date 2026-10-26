@@ -1,0 +1,6 @@
+{
+    "name": "Taller.Core",
+    "rootNamespace": "Taller",
+    "references": [],
+    "autoReferenced": true
+}

@@ -1,0 +1,46 @@
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+
+.vs/
+.idea/
+.vscode/
+*.csproj
+*.sln
+*.slnx
+*.suo
+*.user
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+
+*.apk
+*.aab
+*.unitypackage
+*.app
+sysinfo.txt
+crashlytics-build.properties
+
+# Screenshots taken through MCP
+/Assets/Screenshots/
+/Assets/Screenshots.meta
+
+# Holds the Vuforia license keys; each machine sets its own in the Vuforia Configuration inspector
+/Assets/Resources/VuforiaConfiguration.asset
+/Assets/Resources/VuforiaConfiguration.asset.meta
+
+# Vuforia package: the tarball (132 MB) and its extracted copy (234 MB) exceed GitHub's 100 MB file limit.
+# Copy com.ptc.vuforia.engine-11.4.4.tgz into Packages/ on each machine (manifest.json points at it).
+/Packages/*.tgz
+/Packages/com.ptc.vuforia.engine/
+/Packages/com.ptc.vuforia.engine.meta
+
+# Vuforia and Android scratch data created next to the project
+/.utmp/
+/QCAR/
