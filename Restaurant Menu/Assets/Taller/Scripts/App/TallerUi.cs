@@ -158,14 +158,15 @@ namespace Taller
         static Sprite Gradient()
         {
             if (gradient != null) return gradient;
-            var tex = new Texture2D(1, 64, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var tex = new Texture2D(8, 64, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
             for (int y = 0; y < 64; y++)
             {
                 float t = y / 63f;
-                tex.SetPixel(0, y, new Color(Wall.r * 0.55f, Wall.g * 0.55f, Wall.b * 0.55f, Mathf.Lerp(0.92f, 0.0f, Mathf.Pow(t, 0.7f))));
+                var c = new Color(Wall.r * 0.55f, Wall.g * 0.55f, Wall.b * 0.55f, Mathf.Lerp(0.92f, 0.0f, Mathf.Pow(t, 0.7f)));
+                for (int x = 0; x < 8; x++) tex.SetPixel(x, y, c);
             }
             tex.Apply();
-            return gradient = Sprite.Create(tex, new Rect(0, 0, 1, 64), new Vector2(0.5f, 0.5f), 100f);
+            return gradient = Sprite.Create(tex, new Rect(0, 0, 8, 64), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
         }
 
         static Sprite hazard;
@@ -278,7 +279,6 @@ namespace Taller
             soundIcon = snd.GetComponentsInChildren<Image>().Last();
             var credits = Btn(row, "Credits", "Créditos", 34, Panel, Ink, 30, ShowCredits);
             Le(credits.gameObject, 230, 104);
-            Outlined(Txt(foot, "Proyecto escolar · Unity + Vuforia", 28, Chalk, TextAnchor.MiddleCenter), Navy, 2.5f);
         }
 
         void RefreshHome()

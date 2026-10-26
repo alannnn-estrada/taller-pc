@@ -219,5 +219,36 @@ namespace Taller.Tests
             Assert.IsFalse(s.sim.frontHeaderOn);
             StringAssert.Contains("panel", o.message);
         }
+
+        [Test]
+        public void FollowingTheChecklistSolvesEveryLevelWithoutPenalties([Range(1, 6)] int level)
+        {
+            var s = Start(level);
+            for (int guard = 0; guard < 40 && s.CurrentTask >= 0; guard++)
+                foreach (var (action, part, arg) in s.Tasks[s.CurrentTask].auto)
+                    s.Do(action, part, arg);
+            Assert.AreEqual(-1, s.CurrentTask, "a task never completed");
+            Assert.IsTrue(s.won);
+            Assert.AreEqual(100, s.score);
+        }
+
+        [Test]
+        public void ChecklistStartsUndone()
+        {
+            foreach (var level in Levels.All)
+            {
+                var s = new Session(level);
+                Assert.AreEqual(0, s.TasksDone, "level " + level.number);
+                Assert.Greater(s.Tasks.Length, 3);
+            }
+        }
+
+        [Test]
+        public void AskingForHelpCostsPoints()
+        {
+            var s = Start(1);
+            s.ChargeHelp();
+            Assert.AreEqual(100 - Session.HelpCost, s.score);
+        }
     }
 }

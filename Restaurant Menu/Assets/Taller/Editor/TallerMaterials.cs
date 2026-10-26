@@ -33,7 +33,7 @@ public static class TallerMaterials
         alpha.renderQueue = 3000;
         Save(alpha);
 
-        Save(Create("TGlass", "Milpa/Glass"));
+        Save(Create("TGlass", "Taller/Glass"));
         AssetDatabase.SaveAssets();
         Debug.Log("Taller: materials built in " + Folder);
     }

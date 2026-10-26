@@ -45,6 +45,7 @@ namespace Taller
         public readonly PcSim sim = new PcSim();
         public readonly List<LogEntry> log = new List<LogEntry>();
         public readonly HashSet<PartId> inspected = new HashSet<PartId>();
+        readonly HashSet<(ActionId, PartId)> history = new HashSet<(ActionId, PartId)>();
 
         public int score = 100;
         public int hintsUsed;
@@ -62,6 +63,30 @@ namespace Taller
         }
 
         public bool Safe => !sim.wallPlugged;
+
+        public const int HelpCost = 10;
+
+        public bool Did(ActionId a, PartId p) => history.Contains((a, p));
+
+        public TaskDef[] Tasks => level.tasks;
+
+        public int CurrentTask
+        {
+            get
+            {
+                for (int i = 0; i < level.tasks.Length; i++) if (!level.tasks[i].done(this)) return i;
+                return -1;
+            }
+        }
+
+        public int TasksDone => level.tasks.Count(t => t.done(this));
+
+        /// <summary>Charges the price of asking the game to do the current step.</summary>
+        public void ChargeHelp()
+        {
+            score = Math.Max(0, score - HelpCost);
+            log.Add(new LogEntry { text = "Pediste que la app hiciera un paso", delta = -HelpCost });
+        }
 
         public string NextHint(out int cost)
         {
@@ -229,6 +254,7 @@ namespace Taller
                     Say(o, Tone.Info, "Apagaste la PC.", "click");
                     break;
             }
+            if (o.tone != Tone.Bad && !o.needsTool) history.Add((a, p));
             return o;
         }
 

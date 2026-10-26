@@ -78,8 +78,8 @@ namespace Taller
         static readonly (string title, string body, int icon)[] Pages =
         {
             ("Toca una pieza", "Toca cualquier parte de la PC para ver qué es y qué puedes hacer con ella. Arrastra para girar y pellizca para acercar.", 0),
-            ("Seguridad primero", "Antes de abrir: apaga la fuente, desconecta el cable y toca el metal del gabinete. Los avisos rojos te dicen qué riesgo corriste.", 1),
-            ("Revisa, repara y prueba", "Usa «Revisar» para investigar. Cuando creas haber encontrado la causa, repárala y pulsa «Encender». Equivocarte aquí no rompe nada real.", 2),
+            ("Seguridad primero", "Antes de abrir: desconecta el cable y toca el metal del gabinete. Las etiquetas de arriba son botones: tócalas para actuar rápido.", 1),
+            ("Sigue las tareas", "La lista «Tareas» te dice el siguiente paso. Si te atoras, pulsa «Mostrar» o «Hazlo por mí» (cuesta 10 puntos).", 2),
         };
 
         public void ShowTutorial(int page = 0)
@@ -129,7 +129,7 @@ namespace Taller
             {
                 Txt(card, "CRÉDITOS", 60, Ink, TextAnchor.MiddleCenter, Face.Title);
                 Txt(card, "MODELOS 3D · CC BY 4.0 · SKETCHFAB", 22, Accent, TextAnchor.MiddleLeft, Face.Mono);
-                Txt(card, "«RAM Corsair Vengeance LPX» de supahot\n«Noctua fan» de BlackCube\n«Noctua NH-D15 CPU cooler» de SzaBa", 36, Ink, TextAnchor.UpperLeft);
+                Txt(card, "«RAM Corsair Vengeance LPX» de supahot\n«Noctua fan» de BlackCube\n«Noctua NH-D15 CPU cooler» de SzaBa\n«Monstera Deliciosa Potted» de Giora\n«Coffee Mug» de Ole Gunnar Isager\n«Lowpoly Tools» de Loïc Norgeot\n«Mechanical keyboard» de FelikinRuslan", 36, Ink, TextAnchor.UpperLeft);
                 Txt(card, "TIPOGRAFÍAS · SIL OFL", 22, Accent, TextAnchor.MiddleLeft, Face.Mono);
                 Txt(card, "Bowlby One, Barlow Condensed y Space Mono (Google Fonts).", 36, Ink, TextAnchor.UpperLeft);
                 Txt(card, "El resto de piezas, sonidos e iconos se generan en código.", 32, Muted, TextAnchor.UpperLeft);
@@ -156,31 +156,50 @@ namespace Taller
             });
         }
 
-        void ShowObjectives()
+        void ShowTasks()
         {
             var level = app.level;
             var session = app.session;
             ShowModal(card =>
             {
-                Txt(card, "CASO " + level.number, 26, Accent, TextAnchor.MiddleLeft, Face.Mono);
-                Txt(card, level.title, 54, Ink, TextAnchor.MiddleLeft, Face.Title);
-                Txt(card, level.goal, 34, Muted, TextAnchor.UpperLeft);
-                Txt(card, "SUGERENCIAS", 24, Amber, TextAnchor.MiddleLeft, Face.Mono);
-                for (int i = 0; i < level.steps.Length; i++)
+                int current = session.CurrentTask;
+                Txt(card, "CASO " + level.number + " · " + session.TasksDone + " DE " + session.Tasks.Length + " TAREAS", 24, Accent, TextAnchor.MiddleLeft, Face.Mono);
+                Txt(card, "Tareas", 60, Ink, TextAnchor.MiddleLeft, Face.Title);
+
+                var scroll = ScrollList(card, "TaskList", out var list, 14, new RectOffset(0, 0, 4, 10));
+                Le(scroll.gameObject, -1, 960);
+                for (int i = 0; i < session.Tasks.Length; i++)
                 {
-                    var row = Node("Step", card);
-                    HGroup(row, 18, null, TextAnchor.UpperLeft);
-                    var n = Box(row, "N", PanelHi, UiKit.Circle);
-                    Le(n.gameObject, 52, 52);
-                    Stretch(Txt(n, (i + 1).ToString(), 28, Ink, TextAnchor.MiddleCenter, Face.Mono).rectTransform);
-                    Le(Txt(row, level.steps[i], 33, Ink, TextAnchor.MiddleLeft).gameObject, -1, -1, 1);
+                    var task = session.Tasks[i];
+                    bool done = task.done(session);
+                    bool isCurrent = i == current;
+                    var row = Box(list, "Task" + (i + 1), isCurrent ? Amber : done ? PanelHi : Panel, UiKit.Rounded, 26);
+                    Sticker(row.GetComponent<Image>(), isCurrent ? 5f : 3.5f, isCurrent ? 8f : 0f);
+                    VGroup(row, 10, new RectOffset(26, 26, 20, 22));
+
+                    var line = Node("Line", row);
+                    HGroup(line, 20, null, TextAnchor.MiddleLeft);
+                    var box = Box(line, "Check", done ? Green : Chalk, UiKit.Rounded, 12);
+                    Sticker(box.GetComponent<Image>(), 3.5f, 0f);
+                    Le(box.gameObject, 56, 56);
+                    if (done) { var mark = Icon(box, Icons.Check, Chalk, 44); mark.rectTransform.sizeDelta = new Vector2(44, 44); }
+                    var label = Txt(line, task.text, 36, done ? Muted : Ink, TextAnchor.MiddleLeft, isCurrent ? Face.BodyBold : Face.Body);
+                    Le(label.gameObject, -1, -1, 1);
+                    Txt(line, (i + 1).ToString(), 26, Muted, TextAnchor.MiddleRight, Face.Mono);
+
+                    if (!isCurrent) continue;
+                    Txt(row, task.how, 31, Ink, TextAnchor.UpperLeft);
+                    var buttons = Node("Buttons", row);
+                    Le(buttons.gameObject, -1, 104);
+                    HGroup(buttons, 14, null, TextAnchor.MiddleCenter, true);
+                    var show = Btn(buttons, "Show", "Mostrar", 34, Accent, Chalk, 28, () => { CloseModal(); app.ShowCurrentTask(); }, Icons.Eye, Face.Title);
+                    Le(show.gameObject, -1, -1, 1);
+                    var help = Btn(buttons, "DoIt", "Hazlo por mí  −" + Session.HelpCost, 32, Panel, Ink, 28, () => { app.AutoStep(); if (app.screen == AppScreen.Play) ShowTasks(); });
+                    Le(help.gameObject, -1, -1, 1.3f);
                 }
-                if (session.hintsUsed > 0)
-                {
-                    Txt(card, "PISTAS USADAS", 24, Amber, TextAnchor.MiddleLeft, Face.Mono);
-                    for (int i = 0; i < session.hintsUsed; i++) Txt(card, (i + 1) + ". " + level.hints[i], 30, Muted, TextAnchor.UpperLeft);
-                }
-                var close = Btn(card, "Close", "Cerrar", 38, Accent, Navy, 44, CloseModal, null, Face.Title);
+                if (current < 0) Txt(card, "¡Todo listo! Ya puedes probar la PC.", 34, Green, TextAnchor.MiddleLeft, Face.BodyBold);
+
+                var close = Btn(card, "Close", "Cerrar", 38, Accent, Chalk, 32, CloseModal, null, Face.Title);
                 Le(close.gameObject, -1, 112);
             });
         }

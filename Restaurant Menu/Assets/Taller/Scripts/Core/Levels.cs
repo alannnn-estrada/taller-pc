@@ -19,12 +19,18 @@ namespace Taller
         public PartId[] simpleFirst = Array.Empty<PartId>();
         public string[] hints;
         public string[] steps;
+        public TaskDef[] tasks;
         public string[] learned;
         public Func<PcSim, BootInfo, bool> won;
     }
 
     public static class Levels
     {
+        static Levels()
+        {
+            foreach (var level in All) level.tasks = TaskLists.For(level.number);
+        }
+
         public static readonly LevelDef[] All =
         {
             new LevelDef

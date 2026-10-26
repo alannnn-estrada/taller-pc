@@ -98,6 +98,7 @@ namespace Taller
             selected = null;
             bootedOnce = false;
             rig.autoOrbit = false;
+            guided = false;
             pc.gameObject.SetActive(rig.Mode == ViewMode.Table || rig.EverTracked);
             pc.hotspotsOn = true;
             pc.Build(session.sim);
@@ -185,12 +186,50 @@ namespace Taller
             return true;
         }
 
+        // ---- checklist and help ----
+
+        public bool guided;
+
+        public TaskDef CurrentTaskDef
+        {
+            get
+            {
+                if (session == null) return null;
+                int i = session.CurrentTask;
+                return i < 0 ? null : session.Tasks[i];
+            }
+        }
+
+        /// <summary>Takes the player to the part the current task is about.</summary>
+        public void ShowCurrentTask()
+        {
+            var task = CurrentTaskDef;
+            if (task == null) return;
+            guided = true;
+            Select(task.part);
+        }
+
+        /// <summary>Does the current task for the player, for a price.</summary>
+        public void AutoStep()
+        {
+            var task = CurrentTaskDef;
+            if (task == null) return;
+            session.ChargeHelp();
+            Select(task.part);
+            foreach (var step in task.auto)
+            {
+                if (screen != AppScreen.Play) break;
+                Perform(step.action, step.part, step.arg);
+            }
+        }
+
         public void ToggleMode() => rig.SetMode(rig.Mode == ViewMode.Table ? ViewMode.Ar : ViewMode.Table);
 
         // ---- simulation tick ----
 
         void Update()
         {
+            pc.guide = guided && screen == AppScreen.Play ? CurrentTaskDef?.part : null;
             if (session == null || screen != AppScreen.Play) { audio.SetFans(false, 0f); return; }
             var sim = session.sim;
             audio.SetFans(sim.running, sim.Noise);

@@ -16,6 +16,7 @@ namespace Taller
         public Transform root;
         public Camera viewCamera;
         public bool hotspotsOn = true;
+        public PartId? guide;
         GameObject deskGroup;
 
         // ---- rigs ----
@@ -52,7 +53,7 @@ namespace Taller
         readonly List<Renderer> rgb = new();
         MaterialPropertyBlock ledBlock;
 
-        Transform panel, panelFrame, rocker, gpuBody, coolerBody, handStick, handNotch, paste, powerLed;
+        Transform panel, rocker, gpuBody, coolerBody, handStick, handNotch, paste, powerLed;
         Collider panelCollider;
         readonly Transform[] stick = new Transform[4];
         readonly Transform[] clipTop = new Transform[4];
@@ -301,10 +302,10 @@ namespace Taller
             int index = 0;
             foreach (var part in parts.Values)
             {
-                if (part.id is PartId.Monitor or PartId.Motherboard or PartId.Psu or PartId.CpuCooler) continue;
+                if (part.id is PartId.Monitor or PartId.Motherboard or PartId.Psu) continue;
                 Vector3 at;
                 if (part.id == PartId.Chassis) at = new Vector3(0.15f, 0.468f, 0.06f);
-                else if (part.id == PartId.SidePanel) at = new Vector3(0.12f, 0.36f, 0.12f);
+                else if (part.id == PartId.SidePanel) at = Vector3.zero;
                 else
                 {
                     var col = part.GetComponentInChildren<Collider>();
@@ -331,11 +332,13 @@ namespace Taller
             foreach (var h in hotspots)
             {
                 bool needsPanel = PartInfo.NeedsOpenPanel(h.part.id);
-                bool show = hotspotsOn && !h.part.Selected && (!needsPanel || sim.panelOpen) && (h.part.id != PartId.SidePanel || !sim.panelOpen);
+                bool isGuide = guide.HasValue && h.part.id == guide.Value;
+                bool show = hotspotsOn && !h.part.Selected && ((!needsPanel || sim.panelOpen) || isGuide);
                 h.t.gameObject.SetActive(show);
                 if (!show) continue;
+                if (h.part.id == PartId.SidePanel) h.t.position = panel.position + Vector3.Lerp(panel.forward, Vector3.up, panelT) * 0.02f;
                 h.t.rotation = viewCamera.transform.rotation;
-                float size = 0.042f * (1f + 0.16f * Mathf.Sin(time * 4f + h.phase));
+                float size = (isGuide ? 0.075f : 0.042f) * (1f + 0.16f * Mathf.Sin(time * (isGuide ? 6f : 4f) + h.phase));
                 h.t.localScale = Vector3.one * size;
             }
         }
@@ -346,38 +349,106 @@ namespace Taller
             deskGroup.transform.SetParent(root, false);
             Gen.Box(deskGroup.transform, "Desk", new Vector3(-0.25f, -0.02f, 0f), new Vector3(2.4f, 0.04f, 1.1f), wood);
             Gen.Box(deskGroup.transform, "DeskPad", new Vector3(-0.2f, 0.0006f, 0.2f), new Vector3(1.0f, 0.0012f, 0.4f), Gen.Mat(Gen.Hex(0x1d2430), 0f, 0.2f));
+            BuildDecor();
             var strip = Gen.Box(root, "PowerStrip", new Vector3(-0.66f, 0.012f, 0.14f), new Vector3(0.22f, 0.024f, 0.05f), white);
             Gen.Box(strip, "Switch", new Vector3(0.3f, 0.5f, 0.52f), new Vector3(0.1f, 0.12f, 0.05f), Gen.Mat(Gen.Hex(0xd7413f), 0f, 0.3f, 0.6f));
         }
 
+        static Texture2D pegTexture;
+
+        static Texture2D PegTexture()
+        {
+            if (pegTexture != null) return pegTexture;
+            const int N = 256, step = 16;
+            var tex = new Texture2D(N, N, TextureFormat.RGBA32, true) { name = "Pegboard", wrapMode = TextureWrapMode.Repeat };
+            var bg = Gen.Hex(0x3b6a70);
+            var hole = Gen.Hex(0x1f3d42);
+            for (int y = 0; y < N; y++)
+                for (int x = 0; x < N; x++)
+                {
+                    float dx = (x % step) - step / 2f + 0.5f, dy = (y % step) - step / 2f + 0.5f;
+                    tex.SetPixel(x, y, dx * dx + dy * dy < 7f ? hole : bg);
+                }
+            tex.Apply();
+            return pegTexture = tex;
+        }
+
+        void BuildDecor()
+        {
+            var d = deskGroup.transform;
+            // Workshop wall with a pegboard, a shelf and some props.
+            var wallMat = Gen.Mat(Color.white, 0f, 0.15f, 0f, PegTexture());
+            var wall = Gen.Box(d, "Wall", new Vector3(-0.25f, 0.62f, -0.6f), new Vector3(3.2f, 1.25f, 0.03f), wallMat);
+            wall.GetComponent<Renderer>().material.mainTextureScale = new Vector2(24f, 9f);
+            Gen.Box(d, "Baseboard", new Vector3(-0.25f, 0.025f, -0.578f), new Vector3(3.2f, 0.05f, 0.014f), Gen.Mat(Gen.Hex(0xe8dcc0), 0f, 0.3f));
+            var shelf = Gen.Box(d, "Shelf", new Vector3(0.45f, 0.62f, -0.5f), new Vector3(0.6f, 0.02f, 0.16f), wood);
+            Gen.Box(shelf, "BracketL", new Vector3(-0.4f, -1.9f, 0f), new Vector3(0.03f, 1.8f, 0.5f), darkMetal);
+            Gen.Box(shelf, "BracketR", new Vector3(0.4f, -1.9f, 0f), new Vector3(0.03f, 1.8f, 0.5f), darkMetal);
+            var can = new[] { Gen.Hex(0xF26B1D), Gen.Hex(0xFFC23D), Gen.Hex(0x3FA66A) };
+            for (int i = 0; i < 3; i++) Gen.Cyl(d, "Can" + i, new Vector3(0.28f + i * 0.09f, 0.71f, -0.5f), 0.07f, 0.1f, Gen.Mat(can[i], 0.1f, 0.4f));
+            Gen.Box(d, "Crate", new Vector3(0.62f, 0.66f, -0.5f), new Vector3(0.1f, 0.08f, 0.12f), Gen.Mat(Gen.Hex(0xcfa56a), 0f, 0.25f));
+            // Hanging wrenches on the pegboard.
+            var steelMat = Gen.Mat(Gen.Hex(0xb9c1c9), 1f, 0.6f);
+            for (int i = 0; i < 4; i++)
+            {
+                float x = -0.85f + i * 0.17f;
+                Gen.Box(d, "Wrench" + i, new Vector3(x, 0.78f - i * 0.01f, -0.58f), new Vector3(0.025f, 0.22f - i * 0.02f, 0.012f), steelMat);
+                Gen.Cyl(d, "WrenchHead" + i, new Vector3(x, 0.89f - i * 0.02f, -0.58f), 0.06f, 0.012f, steelMat, Quaternion.Euler(90, 0, 0));
+            }
+            // Desk lamp.
+            var lamp = Gen.Mat(Gen.Hex(0xF26B1D), 0.2f, 0.4f);
+            Gen.Cyl(d, "LampBase", new Vector3(0.88f, 0.01f, -0.28f), 0.12f, 0.02f, black);
+            Gen.Cyl(d, "LampArm1", new Vector3(0.88f, 0.15f, -0.28f), 0.012f, 0.28f, lamp);
+            var arm2 = Gen.Cyl(d, "LampArm2", new Vector3(0.82f, 0.29f, -0.28f), 0.012f, 0.18f, lamp, Quaternion.Euler(0, 0, 70));
+            Gen.Cyl(d, "LampHead", new Vector3(0.74f, 0.27f, -0.28f), 0.09f, 0.07f, lamp, Quaternion.Euler(0, 0, 20));
+            _ = arm2;
+
+            // Real props from Sketchfab (CC BY), see the credits.
+            ModelKit.Place("plant", d, new Vector3(0.75f, 0.17f, -0.36f), Quaternion.Euler(-90, 0, 0), new Vector3(0.22f, 0.34f, 0.22f));
+            ModelKit.Place("mug", d, new Vector3(-0.38f, 0.045f, 0.2f), Quaternion.identity, new Vector3(0.09f, 0.09f, 0.09f));
+            ModelKit.Place("tools", d, new Vector3(0.62f, 0.006f, 0.3f), Quaternion.Euler(-90, 0, 0), new Vector3(0.34f, 0.012f, 0.22f));
+            ModelKit.Place("keyboard", d, new Vector3(-0.72f, 0.012f, 0.14f), Quaternion.Euler(-90, 0, 0), new Vector3(0.44f, 0.024f, 0.15f), "keyboard", true);
+        }
+
         void BuildCase()
         {
-            const float D = 0.44f, H = 0.46f, W = 0.205f;
+            const float D = 0.44f, H = 0.46f, W = 0.205f, T = 0.012f;
             var chassis = Part(PartId.Chassis, root, "Chassis", Vector3.zero);
             var t = chassis.transform;
-            Gen.Box(t, "Floor", new Vector3(0, 0.006f, 0), new Vector3(D, 0.012f, W), shell);
-            Gen.Box(t, "Top", new Vector3(0, H - 0.006f, 0), new Vector3(D, 0.012f, W), shell);
-            Gen.Box(t, "BackWall", new Vector3(0, H / 2f, -W / 2f + 0.002f), new Vector3(D, H, 0.004f), Gen.Mat(Gen.Hex(0x59616b), 0.4f, 0.4f));
+            // Walls abut instead of overlapping, so no two faces share a plane and nothing flickers.
+            Gen.Box(t, "Floor", new Vector3(0, T / 2f, 0), new Vector3(D - 2f * T, T, W), shell);
+            Gen.Box(t, "Top", new Vector3(0, H - T / 2f, 0), new Vector3(D - 2f * T, T, W), shell);
+            Gen.Box(t, "BackWall", new Vector3(0, H / 2f, -W / 2f + 0.003f), new Vector3(D - 2f * T, H - 2f * T, 0.004f), Gen.Mat(Gen.Hex(0x59616b), 0.4f, 0.4f));
             var grill = Gen.Mat(Color.white, 0f, 0.4f, 0f, Gen.Grill(256, Gen.Hex(0xa5adb6), Gen.Hex(0x2f343b)));
-            var front = Gen.Box(t, "Front", new Vector3(D / 2f - 0.006f, H / 2f, 0), new Vector3(0.012f, H, W), grill);
-            Gen.Box(t, "Rear", new Vector3(-D / 2f + 0.006f, H / 2f, 0), new Vector3(0.012f, H, W), shell);
-            Gen.Box(t, "Foot1", new Vector3(0.17f, -0.004f, 0.07f), new Vector3(0.04f, 0.008f, 0.03f), rubber);
-            Gen.Box(t, "Foot2", new Vector3(-0.17f, -0.004f, 0.07f), new Vector3(0.04f, 0.008f, 0.03f), rubber);
+            Gen.Box(t, "Front", new Vector3(D / 2f - T / 2f, H / 2f, 0), new Vector3(T, H, W), grill);
+            Gen.Box(t, "Rear", new Vector3(-D / 2f + T / 2f, H / 2f, 0), new Vector3(T, H, W), shell);
+            Gen.Box(t, "FrontStripe", new Vector3(D / 2f + 0.0004f, H * 0.1f, 0), new Vector3(0.0008f, 0.01f, W - 0.04f), Gen.Mat(Gen.Hex(0xF26B1D), 0f, 0.3f, 0.5f));
+            var slot = Gen.Mat(Gen.Hex(0x2a2e34), 0.2f, 0.3f);
+            for (int i = 0; i < 6; i++)
+                Gen.Box(t, "Vent" + i, new Vector3(-0.1f + i * 0.04f, H + 0.0004f, 0), new Vector3(0.026f, 0.0008f, W - 0.08f), slot);
+            foreach (var fx in new[] { -0.17f, 0.17f })
+                foreach (var fz in new[] { -0.07f, 0.07f })
+                    Gen.Box(t, "Foot", new Vector3(fx, -0.004f, fz), new Vector3(0.04f, 0.008f, 0.03f), rubber);
             // The colliders of the frame: the glass side is its own part.
-            Col(t, new Vector3(0, H - 0.006f, 0), new Vector3(D, 0.02f, W));
-            Col(t, new Vector3(0, 0.006f, 0), new Vector3(D, 0.02f, W));
-            Col(t, new Vector3(D / 2f - 0.006f, H / 2f, 0), new Vector3(0.02f, H, W));
-            Col(t, new Vector3(-D / 2f + 0.006f, H / 2f, 0), new Vector3(0.02f, H, W));
-            Gen.Label(t, "TALLER", 0.012f, Gen.Hex(0xF26B1D), new Vector3(D / 2f + 0.0002f, H - 0.04f, 0.0f), Quaternion.Euler(0, -90, 0));
-            _ = front;
+            Col(t, new Vector3(0, H - T / 2f, 0), new Vector3(D, 0.02f, W));
+            Col(t, new Vector3(0, T / 2f, 0), new Vector3(D, 0.02f, W));
+            Col(t, new Vector3(D / 2f - T / 2f, H / 2f, 0), new Vector3(0.02f, H, W));
+            Col(t, new Vector3(-D / 2f + T / 2f, H / 2f, 0), new Vector3(0.02f, H, W));
+            Gen.Label(t, "TALLER", 0.012f, Gen.Hex(0xF26B1D), new Vector3(D / 2f + 0.0012f, H - 0.04f, 0.0f), Quaternion.Euler(0, -90, 0));
 
             var glass = Part(PartId.SidePanel, root, "SidePanel", new Vector3(0, H / 2f, W / 2f + 0.002f));
             panel = glass.transform;
-            Gen.Box(panel, "Glass", Vector3.zero, new Vector3(D - 0.024f, H - 0.024f, 0.003f), Gen.Glass(new Color(0.55f, 0.75f, 0.85f, 0.05f), 0.55f));
-            panelFrame = Gen.Box(panel, "Frame", Vector3.zero, new Vector3(D - 0.01f, H - 0.01f, 0.0015f), Gen.Mat(Gen.Hex(0xcfd4d9), 0.3f, 0.45f));
-            panelFrame.localPosition = new Vector3(0, 0, -0.0013f);
-            panelFrame.gameObject.SetActive(false);
-            panelCollider = Col(panel, Vector3.zero, new Vector3(D - 0.02f, H - 0.02f, 0.012f));
+            float pw = D - 0.012f, ph = H - 0.012f, bw = 0.014f;
+            Gen.Box(panel, "Glass", Vector3.zero, new Vector3(pw - 2f * bw, ph - 2f * bw, 0.003f), Gen.Glass(new Color(0.55f, 0.75f, 0.85f, 0.05f), 0.55f));
+            var edge = Gen.Mat(Gen.Hex(0x2a2f36), 0.6f, 0.45f);
+            Gen.Box(panel, "EdgeTop", new Vector3(0, ph / 2f - bw / 2f, 0), new Vector3(pw, bw, 0.006f), edge);
+            Gen.Box(panel, "EdgeBottom", new Vector3(0, -ph / 2f + bw / 2f, 0), new Vector3(pw, bw, 0.006f), edge);
+            Gen.Box(panel, "EdgeLeft", new Vector3(-pw / 2f + bw / 2f, 0, 0), new Vector3(bw, ph - 2f * bw, 0.006f), edge);
+            Gen.Box(panel, "EdgeRight", new Vector3(pw / 2f - bw / 2f, 0, 0), new Vector3(bw, ph - 2f * bw, 0.006f), edge);
+            foreach (var sx in new[] { -1f, 1f })
+                foreach (var sy in new[] { -1f, 1f })
+                    Gen.Cyl(panel, "Screw", new Vector3(sx * (pw / 2f - bw / 2f), sy * (ph / 2f - bw / 2f), 0.0035f), 0.008f, 0.002f, steel, Quaternion.Euler(90, 0, 0));
+            panelCollider = Col(panel, Vector3.zero, new Vector3(pw, ph, 0.014f));
         }
 
         void BuildBoard()
@@ -555,8 +626,14 @@ namespace Taller
         {
             // Wall power cable: PSU inlet to the power strip. Its plug is the tappable end.
             var plug = Part(PartId.PowerCable, root, "PowerPlug", new Vector3(-0.6f, 0.012f, 0.14f));
-            Gen.Box(plug.transform, "Plug", Vector3.zero, new Vector3(0.035f, 0.02f, 0.022f), black);
-            Col(plug.transform, Vector3.zero, new Vector3(0.07f, 0.05f, 0.05f));
+            Gen.Box(plug.transform, "Plug", Vector3.zero, new Vector3(0.05f, 0.03f, 0.034f), black);
+            Gen.Box(plug.transform, "PlugTag", new Vector3(0, 0.0165f, 0), new Vector3(0.03f, 0.004f, 0.028f), Gen.Mat(Gen.Hex(0xF26B1D), 0f, 0.3f, 0.4f));
+            Col(plug.transform, Vector3.zero, new Vector3(0.12f, 0.09f, 0.1f));
+            var inlet = new GameObject("PowerInletTouch");
+            inlet.transform.SetParent(root, false);
+            inlet.transform.localPosition = new Vector3(-0.27f, 0.03f, 0.03f);
+            inlet.AddComponent<PcPart>().id = PartId.PowerCable;
+            Col(inlet.transform, Vector3.zero, new Vector3(0.12f, 0.08f, 0.12f));
             Cable("PowerCable", rubber, 0.0035f,
                 new[] { new Vector3(-0.2255f, 0.06f, 0f), new Vector3(-0.27f, 0.02f, 0.0f), new Vector3(-0.38f, 0.008f, 0.06f), new Vector3(-0.5f, 0.012f, 0.12f) },
                 new Vector3(-0.6f, 0.012f, 0.14f), new Vector3(-0.46f, 0.012f, 0.33f), plug.transform,
@@ -632,12 +709,12 @@ namespace Taller
             float time = Time.time;
 
             // Glass panel: slides out and shrinks away when removed.
-            panelT = Mathf.MoveTowards(panelT, sim.panelOpen ? 1f : 0f, dt * 3f);
+            panelT = Mathf.MoveTowards(panelT, sim.panelOpen ? 1f : 0f, dt * 2.2f);
             float s = Smooth(panelT);
-            panel.localPosition = new Vector3(0, 0.23f + s * 0.02f, 0.1045f + s * 0.45f);
-            panel.localScale = Vector3.one * Mathf.Lerp(1f, 0.001f, Mathf.Clamp01((panelT - 0.6f) / 0.4f));
-            panel.gameObject.SetActive(panelT < 0.999f);
-            panelCollider.enabled = !sim.panelOpen;
+            var panelPos = Vector3.Lerp(new Vector3(0, 0.23f, 0.1045f), new Vector3(0f, 0.0105f, 0.44f), s);
+            panelPos.y += Mathf.Sin(s * Mathf.PI) * 0.14f;
+            panel.localPosition = panelPos;
+            panel.localRotation = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(-90f, 0f, 0f), s);
 
             rockerT = Mathf.MoveTowards(rockerT, sim.psuSwitchOn ? 1f : 0f, dt * 8f);
             rocker.localRotation = Quaternion.Euler(Mathf.Lerp(-16f, 16f, rockerT), 0, 0);
@@ -792,7 +869,9 @@ namespace Taller
                     return new View { target = new Vector3(0.2f, 0.25f, 0f), yaw = 78f, pitch = 14f, distance = 0.8f };
                 case PartId.FanRear:
                     return new View { target = new Vector3(-0.2f, 0.3f, 0f), yaw = -75f, pitch = 14f, distance = 0.8f };
-                case PartId.PowerCable: case PartId.PsuSwitch:
+                case PartId.PowerCable:
+                    return new View { target = new Vector3(-0.42f, 0.03f, 0.1f), yaw = -80f, pitch = 30f, distance = 1.0f };
+                case PartId.PsuSwitch:
                     return new View { target = new Vector3(-0.4f, 0.05f, 0.05f), yaw = -62f, pitch = 20f, distance = 0.9f };
                 case PartId.VideoCable:
                     return new View { target = new Vector3(-0.3f, 0.18f, -0.1f), yaw = -62f, pitch = 18f, distance = 1.0f };

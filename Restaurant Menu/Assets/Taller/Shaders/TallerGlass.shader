@@ -1,4 +1,4 @@
-Shader "Milpa/Glass"
+Shader "Taller/Glass"
 {
     // Glass and ice: mostly clear in the middle, opaque and bright at the edges, with reflections of the environment
     // and a sharp highlight from the main light.

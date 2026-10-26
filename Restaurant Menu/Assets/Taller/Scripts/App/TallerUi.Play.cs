@@ -10,7 +10,7 @@ namespace Taller
     public partial class TallerUi
     {
         // HUD pieces
-        Text levelTag, levelTitle, scoreText, powerLabel, tempText, arText, hintCostText;
+        Text levelTag, levelTitle, scoreText, powerLabel, tempText, arText, hintCostText, goalsLabel;
         Image arIcon, powerIcon, tempFill;
         RectTransform chipsRow, tempBar, sheet, sheetContent, dock, arBanner, scorePill;
         Button powerButton;
@@ -78,8 +78,8 @@ namespace Taller
             Sticker(arBanner.GetComponent<Image>(), 5f, 10f);
             Place(arBanner, new Vector2(0.5f, 0.55f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(880, 250));
             VGroup(arBanner, 10, new RectOffset(40, 40, 30, 30), TextAnchor.MiddleCenter);
-            Txt(arBanner, "Apunta la cámara al marcador", 44, Ink, TextAnchor.MiddleCenter, Face.Title);
-            arText = Txt(arBanner, "Imprímelo desde la carpeta del proyecto (Resources/Taller/Marker.png).", 30, Muted, TextAnchor.MiddleCenter);
+            Txt(arBanner, "Apunta al marcador", 44, Ink, TextAnchor.MiddleCenter, Face.Title);
+            arText = Txt(arBanner, "Busca buena luz y mantén el marcador completo en pantalla.", 30, Muted, TextAnchor.MiddleCenter);
             arBanner.gameObject.SetActive(false);
 
             // dock
@@ -100,8 +100,9 @@ namespace Taller
             hintCostText = Txt(hint.GetComponent<RectTransform>(), "", 20, Ink, TextAnchor.LowerCenter, Face.Mono);
             Stretch(hintCostText.rectTransform);
             hintCostText.rectTransform.offsetMin = new Vector2(0, 6);
-            var goals = Btn(row, "Goals", "Objetivos", 36, Panel, Ink, 32, ShowObjectives, Icons.List);
+            var goals = Btn(row, "Goals", "Tareas", 36, Panel, Ink, 32, ShowTasks, Icons.List);
             Le(goals.gameObject, -1, -1, 1);
+            goalsLabel = goals.GetComponentInChildren<Text>();
             powerButton = Btn(row, "Power", "ENCENDER", 34, Accent, Chalk, 32, OnPower, Icons.Power, Face.Title);
             Le(powerButton.gameObject, -1, -1, 1.5f);
             powerIcon = powerButton.GetComponentsInChildren<Image>().Skip(1).First();
@@ -189,6 +190,7 @@ namespace Taller
                 arText.text = "No se pudo iniciar la cámara AR (" + app.rig.ArError + "). Revisa el permiso de cámara.";
 
             BuildChips(sim);
+            goalsLabel.text = "Tareas " + session.TasksDone + "/" + session.Tasks.Length;
             tempBar.gameObject.SetActive(sim.running);
             powerLabel.text = sim.running ? "APAGAR" : "ENCENDER";
             powerIcon.color = Chalk;
@@ -216,15 +218,24 @@ namespace Taller
         void BuildChips(PcSim sim)
         {
             Clear(chipsRow);
-            Chip(sim.wallPlugged ? "Con corriente" : "Sin corriente", sim.wallPlugged ? Red : Green);
-            Chip(sim.grounded ? "Sin estática" : "Con estática", sim.grounded ? Green : Amber);
-            Chip(sim.panelOpen ? "Panel abierto" : "Panel cerrado", sim.panelOpen ? Blue : Muted);
-            Chip(sim.running ? "Encendida" : "Apagada", sim.running ? Accent : Muted);
+            Chip(sim.wallPlugged ? "Con corriente" : "Sin corriente", sim.wallPlugged ? Red : Green,
+                sim.wallPlugged ? ActionId.Unplug : ActionId.Plug, PartId.PowerCable);
+            Chip(sim.grounded ? "Sin estática" : "Con estática", sim.grounded ? Green : Amber, ActionId.Ground, PartId.Chassis);
+            Chip(sim.panelOpen ? "Panel abierto" : "Panel cerrado", sim.panelOpen ? Blue : Muted,
+                sim.panelOpen ? ActionId.ClosePanel : ActionId.OpenPanel, PartId.SidePanel);
+            Chip(sim.running ? "Encendida" : "Apagada", sim.running ? Accent : Muted,
+                sim.running ? ActionId.PowerOff : ActionId.PowerOn, PartId.PowerButton);
         }
 
-        void Chip(string text, Color dot)
+        void Chip(string text, Color dot, ActionId action, PartId part)
         {
-            var chip = Pill(chipsRow, "Chip", Glass);
+            var chip = Pill(chipsRow, "Chip_" + part, Glass);
+            chip.GetComponent<Image>().raycastTarget = true;
+            var button = chip.gameObject.AddComponent<Button>();
+            button.targetGraphic = chip.GetComponent<Image>();
+            button.transition = Selectable.Transition.None;
+            button.onClick.AddListener(() => app.Perform(action, part));
+            chip.gameObject.AddComponent<PressScale>();
             chip.GetComponent<HorizontalLayoutGroup>().padding = new RectOffset(20, 22, 8, 8);
             chip.GetComponent<HorizontalLayoutGroup>().spacing = 10;
             Le(Sticker(Box(chip, "Dot", dot, UiKit.Circle).GetComponent<Image>(), 2.5f, 0f).gameObject, 22, 22);
@@ -240,14 +251,24 @@ namespace Taller
             var session = app.session;
             if (!app.selected.HasValue)
             {
-                var row = Node("Empty", sheetContent);
-                Le(row.gameObject, -1, 110);
-                HGroup(row, 22, null, TextAnchor.MiddleLeft);
-                Icon(row, Icons.Eye, Accent, 56);
-                var t = Txt(row, session.sim.panelOpen
-                    ? "Toca una pieza del interior para revisarla o repararla."
-                    : "Toca una pieza de la PC. Para llegar al interior, quita el panel lateral.", 32, Muted, TextAnchor.MiddleLeft);
-                Le(t.gameObject, -1, -1, 1);
+                var task = app.CurrentTaskDef;
+                var col = Node("Empty", sheetContent);
+                VGroup(col, 8);
+                if (task == null)
+                {
+                    Txt(col, "¡Todas las tareas listas!", 40, Green, TextAnchor.MiddleLeft, Face.Title);
+                    return;
+                }
+                int index = session.CurrentTask + 1;
+                Txt(col, "TAREA " + index + " DE " + session.Tasks.Length, 22, Accent, TextAnchor.MiddleLeft, Face.Mono);
+                Txt(col, task.text, 40, Ink, TextAnchor.MiddleLeft, Face.Title);
+                var buttons = Node("Buttons", col);
+                Le(buttons.gameObject, -1, 96);
+                HGroup(buttons, 14, null, TextAnchor.MiddleCenter, true);
+                var show = Btn(buttons, "Show", "Mostrar", 34, Accent, Chalk, 28, () => app.ShowCurrentTask(), Icons.Eye, Face.Title);
+                Le(show.gameObject, -1, -1, 1);
+                var all = Btn(buttons, "AllTasks", "Ver todas", 34, PanelHi, Ink, 28, ShowTasks, Icons.List);
+                Le(all.gameObject, -1, -1, 1);
                 return;
             }
 

@@ -10,7 +10,7 @@ namespace Taller.EditorTools
         const string Source = "Assets/Taller/Models/";
         const string MatDir = "Assets/Taller/Models/Materials/";
         const string PrefabDir = "Assets/Resources/Taller/Models/";
-        static readonly string[] Names = { "ram", "fan", "cooler" };
+        static readonly string[] Names = { "ram", "fan", "cooler", "plant", "mug", "tools", "keyboard" };
 
         [MenuItem("Taller/Build Model Prefabs")]
         public static void Build()
