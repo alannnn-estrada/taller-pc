@@ -190,21 +190,19 @@ namespace Taller
         {
             ShowModal(card =>
             {
+                card.GetComponent<VerticalLayoutGroup>().spacing = 14;
+                card.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(52, 52, 40, 40);
                 Txt(card, "AJUSTES", 64, Ink, TextAnchor.MiddleCenter, Face.Title);
-                var scroll = ScrollList(card, "SettingsList", out var list, 12, new RectOffset(0, 0, 4, 8));
-                Le(scroll.gameObject, -1, 800);
-                SwitchRow(list, "Efectos de sonido", Icons.Sound, app.audio.enabledSounds, () => app.ToggleSound());
-                SwitchRow(list, "Música", Icons.Play, app.audio.enabledMusic, () => app.ToggleMusic());
-                SwitchRow(list, "Vibración", Icons.Bulb, Haptics.Enabled, () => app.ToggleHaptics());
-                SwitchRow(list, "Ayuda «Cómo hacerlo»", Icons.Eye, app.HowTo, () => app.SetHowTo(!app.HowTo));
-                SwitchRow(list, "Mano que te guía", Icons.Hand, app.GuideOn, () => app.SetGuide(!app.GuideOn));
-                string[] sizes = { "normal", "grande", "muy grande" };
-                var size = Btn(list, "TextSize", "Texto " + sizes[Mathf.Clamp(PlayerPrefs.GetInt("taller.text", 0), 0, 2)] + "  ·  toca para cambiar", 32, PanelHi, Ink, 26,
-                    () => { app.CycleTextSize(); RebuildUi(ShowSettings); }, Icons.List);
-                Le(size.gameObject, -1, 118);
-                SwitchRow(list, "Modo daltónico", Icons.Shield, UiH.ColorBlind, () => app.ToggleColorBlind(), true);
-                var colours = Btn(list, "Themes", "Colores del taller", 34, PanelHi, Ink, 26, () => { CloseModal(); ShowThemes(); }, Icons.Cube);
-                Le(colours.gameObject, -1, 118);
+                SwitchRow(card, "Efectos de sonido", Icons.Sound, app.audio.enabledSounds, () => app.ToggleSound());
+                SwitchRow(card, "Música", Icons.Play, app.audio.enabledMusic, () => app.ToggleMusic());
+                SwitchRow(card, "Vibración", Icons.Bulb, Haptics.Enabled, () => app.ToggleHaptics());
+                SwitchRow(card, "Ayuda «Cómo hacerlo»", Icons.Eye, app.HowTo, () => app.SetHowTo(!app.HowTo));
+                SwitchRow(card, "Mano que te guía", Icons.Hand, app.GuideOn, () => app.SetGuide(!app.GuideOn));
+                SwitchRow(card, "Modo daltónico", Icons.Shield, UiH.ColorBlind, () => app.ToggleColorBlind(), true);
+                string[] sizes = { "Normal", "Grande", "Muy grande" };
+                ChoiceRow(card, "TextSize", "Tamaño del texto", Icons.List, sizes[Mathf.Clamp(PlayerPrefs.GetInt("taller.text", 0), 0, 2)],
+                    () => { app.CycleTextSize(); RebuildUi(ShowSettings); });
+                ChoiceRow(card, "Themes", "Colores del taller", Icons.Cube, "Elegir", () => { CloseModal(); ShowThemes(); });
                 var close = Btn(card, "Close", "LISTO", 38, Accent, Chalk, 32, CloseModal, null, Face.Title);
                 Le(close.gameObject, -1, 112);
             });
@@ -250,12 +248,30 @@ namespace Taller
         }
 
         /// <summary>A labelled on/off switch drawn as a sticker with a sliding knob.</summary>
+        /// <summary>A settings row that shows the current value and changes it (or opens a list) when tapped.</summary>
+        void ChoiceRow(Transform parent, string name, string label, Sprite icon, string value, Action act)
+        {
+            var row = Box(parent, name, PanelHi, UiKit.Rounded, 26);
+            Sticker(row.GetComponent<Image>(), 4f, 0f);
+            row.GetComponent<Image>().raycastTarget = true;
+            Le(row.gameObject, -1, 104);
+            HGroup(row, 20, new RectOffset(28, 28, 0, 0), TextAnchor.MiddleLeft, false, false);
+            Icon(row, icon, Ink, 52);
+            Le(Txt(row, label, 38, Ink, TextAnchor.MiddleLeft, Face.BodyBold).gameObject, -1, -1, 1);
+            Txt(row, value.ToUpperInvariant(), 26, Accent, TextAnchor.MiddleRight, Face.Mono);
+            var button = row.gameObject.AddComponent<Button>();
+            button.targetGraphic = row.GetComponent<Image>();
+            button.transition = Selectable.Transition.None;
+            row.gameObject.AddComponent<PressScale>();
+            button.onClick.AddListener(() => { app.audio.Play("toggle"); act(); });
+        }
+
         void SwitchRow(Transform parent, string label, Sprite icon, bool on, Action toggle, bool rebuild = false)
         {
             var row = Box(parent, "Switch_" + label, PanelHi, UiKit.Rounded, 26);
             Sticker(row.GetComponent<Image>(), 4f, 0f);
             row.GetComponent<Image>().raycastTarget = true;
-            Le(row.gameObject, -1, 118);
+            Le(row.gameObject, -1, 104);
             HGroup(row, 20, new RectOffset(28, 28, 0, 0), TextAnchor.MiddleLeft, false, false);
             Icon(row, icon, Ink, 52);
             Le(Txt(row, label, 38, Ink, TextAnchor.MiddleLeft, Face.BodyBold).gameObject, -1, -1, 1);

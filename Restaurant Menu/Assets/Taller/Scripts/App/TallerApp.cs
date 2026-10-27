@@ -359,7 +359,11 @@ namespace Taller
             if (o.message != null && !o.needsTool) Toast?.Invoke(o.message, o.tone);
             if (o.warning != null) StartCoroutine(DelayedToast(o.warning, Tone.Warn, 1.4f));
             Acted?.Invoke(o);
-            if (o.won) StartCoroutine(FinishAfter(2.6f));
+            if (o.won)
+            {
+                StartCoroutine(FinishAfter(7f));
+                StartCoroutine(ShowMonitorSoon());
+            }
             if (o.booted && !o.boot.Good) Speak(Mood.BootBad);
             else if (o.tone == Tone.Bad || (o.tone == Tone.Warn && o.warning == null)) Speak(Mood.Wrong);
             else if (o.tone == Tone.Good && session.TasksDone > lastDone) Speak(Mood.Good);
@@ -374,6 +378,13 @@ namespace Taller
             yield return new WaitForSecondsRealtime(seconds);
             audio.Play("warn");
             Toast?.Invoke(text, tone);
+        }
+
+        /// <summary>Once the PC works, the camera moves to the monitor so the player sees the desktop picture before the result.</summary>
+        IEnumerator ShowMonitorSoon()
+        {
+            yield return new WaitForSecondsRealtime(1.2f);
+            if (session != null && session.won && rig.Mode == ViewMode.Table) rig.Focus(PartId.Monitor);
         }
 
         IEnumerator FinishAfter(float seconds)
