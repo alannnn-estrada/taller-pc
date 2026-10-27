@@ -529,6 +529,7 @@ namespace Taller
         void ShowToast(string text, Tone tone)
         {
             if (app.screen != AppScreen.Play && app.screen != AppScreen.Levels && app.screen != AppScreen.Home) return;
+            toast.SetAsLastSibling();
             toastText.text = text;
             toastBar.color = ToneColor(tone);
             if (toastRun != null) StopCoroutine(toastRun);

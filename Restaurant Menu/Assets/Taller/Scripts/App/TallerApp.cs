@@ -361,7 +361,7 @@ namespace Taller
             Acted?.Invoke(o);
             if (o.won)
             {
-                StartCoroutine(FinishAfter(7f));
+                StartCoroutine(FinishAfter(5f));
                 StartCoroutine(ShowMonitorSoon());
             }
             if (o.booted && !o.boot.Good) Speak(Mood.BootBad);

@@ -470,6 +470,93 @@ namespace Taller
             if (Unlocks.Has("mug")) ModelKit.Place("mug", d, new Vector3(-0.38f, 0.045f, 0.2f), Quaternion.Euler(-90, 0, 0), new Vector3(0.09f, 0.09f, 0.09f));
             if (Unlocks.Has("tools")) ModelKit.Place("tools", d, new Vector3(0.62f, 0.006f, 0.3f), Quaternion.Euler(-90, 0, 0), new Vector3(0.34f, 0.012f, 0.22f));
             ModelKit.Place("keyboard", d, new Vector3(-0.78f, 0.012f, 0.0f), Quaternion.Euler(-90, 0, 0), new Vector3(0.44f, 0.024f, 0.15f), "keyboard", true);
+            BuildFigurine(d, new Vector3(0.4f, 0f, 0.08f));
+        }
+
+        /// <summary>A small keepsake on the desk that matches the customer's wallpaper (cat, flowers, rocket, sunset, invader, hourglass, mountain).</summary>
+        void BuildFigurine(Transform d, Vector3 at)
+        {
+            var f = new GameObject("Figurine").transform;
+            f.SetParent(d, false);
+            f.localPosition = at;
+            Material M(int hex, float metal = 0f, float smooth = 0.4f) => Gen.Mat(Gen.Hex(hex), metal, smooth);
+            Gen.Cyl(f, "Plinth", new Vector3(0, 0.01f, 0), 0.12f, 0.02f, M(0x2A2622, 0.2f));
+            switch (wallpaper)
+            {
+                case 1:
+                {
+                    var fur = M(0x7C8AA0);
+                    Gen.Box(f, "Body", new Vector3(0, 0.055f, 0), new Vector3(0.06f, 0.07f, 0.045f), fur);
+                    Gen.Ball(f, "Head", new Vector3(0, 0.11f, 0.005f), 0.055f, fur);
+                    foreach (var s in new[] { -1f, 1f })
+                    {
+                        Gen.Box(f, "Ear", new Vector3(s * 0.017f, 0.143f, 0.005f), new Vector3(0.016f, 0.02f, 0.012f), fur, Quaternion.Euler(0, 0, s * -15f));
+                        Gen.Box(f, "Eye", new Vector3(s * 0.014f, 0.113f, 0.03f), new Vector3(0.009f, 0.012f, 0.004f), M(0xD8D43A, 0f, 0.8f));
+                    }
+                    Gen.Box(f, "Tail", new Vector3(0.036f, 0.05f, -0.01f), new Vector3(0.012f, 0.06f, 0.012f), fur, Quaternion.Euler(0, 0, -20f));
+                    break;
+                }
+                case 2:
+                {
+                    Gen.Cyl(f, "Vase", new Vector3(0, 0.055f, 0), 0.05f, 0.07f, M(0x4A7FB5, 0.1f, 0.7f));
+                    int[] colours = { 0xE9788A, 0xFFC23D, 0xF4EBD8 };
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float x = (i - 1) * 0.02f, h = 0.12f + (i == 1 ? 0.025f : 0f);
+                        Gen.Cyl(f, "Stem", new Vector3(x * 0.6f, 0.11f, 0), 0.004f, 0.1f, M(0x3FA66A), Quaternion.Euler(0, 0, -x * 250f));
+                        Gen.Ball(f, "Flower", new Vector3(x, h + 0.03f, 0), 0.032f, M(colours[i]));
+                    }
+                    break;
+                }
+                case 3:
+                {
+                    var white = M(0xF4EBD8, 0.2f, 0.6f);
+                    var red = M(0xD6403A);
+                    Gen.Cyl(f, "Rocket", new Vector3(0, 0.09f, 0), 0.04f, 0.12f, white);
+                    Gen.Ball(f, "Nose", new Vector3(0, 0.15f, 0), 0.04f, red);
+                    Gen.Ball(f, "Window", new Vector3(0, 0.105f, 0.017f), 0.016f, M(0x58B7E8, 0f, 0.9f));
+                    foreach (var a in new[] { 0f, 90f, 180f, 270f })
+                        Gen.Box(f, "Fin", Quaternion.Euler(0, a, 0) * new Vector3(0.026f, 0.045f, 0), new Vector3(0.006f, 0.04f, 0.02f), red, Quaternion.Euler(0, a, 0));
+                    break;
+                }
+                case 4:
+                {
+                    Gen.Box(f, "Stand", new Vector3(0, 0.03f, 0), new Vector3(0.09f, 0.02f, 0.05f), M(0x3B2A63));
+                    Gen.Cyl(f, "Sun", new Vector3(0, 0.085f, 0), 0.09f, 0.01f, M(0xF26B8A, 0f, 0.5f), Quaternion.Euler(90, 0, 0));
+                    Gen.Cyl(f, "SunCore", new Vector3(0, 0.085f, 0.006f), 0.06f, 0.01f, M(0xFFC23D, 0f, 0.5f), Quaternion.Euler(90, 0, 0));
+                    break;
+                }
+                case 5:
+                {
+                    string[] rows = { "..X.X..", ".XXXXX.", "XX.X.XX", "XXXXXXX", "X.X.X.X" };
+                    var green = M(0x57D26B, 0f, 0.5f);
+                    for (int r = 0; r < rows.Length; r++)
+                        for (int c = 0; c < 7; c++)
+                            if (rows[r][c] == 'X')
+                                Gen.Box(f, "Pixel", new Vector3((c - 3) * 0.015f, 0.04f + (rows.Length - 1 - r) * 0.015f, 0), Vector3.one * 0.014f, green);
+                    break;
+                }
+                case 6:
+                {
+                    var brass = M(0xC9A24A, 1f, 0.7f);
+                    Gen.Cyl(f, "Bottom", new Vector3(0, 0.025f, 0), 0.07f, 0.01f, brass);
+                    Gen.Cyl(f, "Top", new Vector3(0, 0.135f, 0), 0.07f, 0.01f, brass);
+                    foreach (var s in new[] { -1f, 1f })
+                        Gen.Cyl(f, "Post", new Vector3(s * 0.03f, 0.08f, 0), 0.006f, 0.11f, brass);
+                    var sand = M(0xFFC23D, 0f, 0.8f);
+                    Gen.Ball(f, "BulbTop", new Vector3(0, 0.1f, 0), 0.045f, sand);
+                    Gen.Ball(f, "BulbBottom", new Vector3(0, 0.055f, 0), 0.045f, sand);
+                    break;
+                }
+                default:
+                {
+                    var rock = M(0x7B8794);
+                    Gen.Box(f, "Hill1", new Vector3(0, 0.04f, 0), new Vector3(0.09f, 0.04f, 0.06f), rock);
+                    Gen.Box(f, "Hill2", new Vector3(0, 0.075f, 0), new Vector3(0.06f, 0.04f, 0.045f), rock);
+                    Gen.Box(f, "Peak", new Vector3(0, 0.108f, 0), new Vector3(0.035f, 0.03f, 0.03f), M(0xF4EBD8));
+                    break;
+                }
+            }
         }
 
         void BuildCase()
