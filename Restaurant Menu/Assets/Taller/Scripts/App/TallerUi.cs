@@ -23,7 +23,17 @@ namespace Taller
         }
 
         Canvas canvas;
+        CanvasScaler scaler;
         RectTransform canvasRt, safe;
+        float lastAspect;
+
+        /// <summary>Taller and narrower phones keep the full 1080 width; wider screens (tablets) keep the full 1920 height.</summary>
+        void FitScaler()
+        {
+            float aspect = UnityEngine.Screen.width / (float)Mathf.Max(1, UnityEngine.Screen.height);
+            lastAspect = aspect;
+            scaler.matchWidthOrHeight = aspect < 1080f / 1920f ? 0f : 1f;
+        }
         readonly Dictionary<AppScreen, ScreenRoot> screens = new();
         AppScreen shown = (AppScreen)(-1);
         Rect lastSafe;
@@ -37,10 +47,10 @@ namespace Taller
             go.transform.SetParent(transform, false);
             canvas = go.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            var scaler = go.GetComponent<CanvasScaler>();
+            scaler = go.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1080, 1920);
-            scaler.matchWidthOrHeight = 0.5f;
+            FitScaler();
             canvasRt = (RectTransform)go.transform;
             safe = Node("Safe", canvasRt);
             ApplySafeArea();
@@ -89,6 +99,7 @@ namespace Taller
 
         void Update()
         {
+            if (!Mathf.Approximately(UnityEngine.Screen.width / (float)Mathf.Max(1, UnityEngine.Screen.height), lastAspect)) FitScaler();
             if (UnityEngine.Screen.safeArea != lastSafe) ApplySafeArea();
             UpdatePlay();
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) OnBack();

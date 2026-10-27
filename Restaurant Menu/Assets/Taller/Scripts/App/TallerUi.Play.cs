@@ -56,12 +56,12 @@ namespace Taller
 
             // safety chips + temperature
             chipsRow = Node("Chips", sf);
-            Place(chipsRow, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -132), new Vector2(1040, 64));
-            HGroup(chipsRow, 10, null, TextAnchor.MiddleCenter);
+            TopBar(chipsRow, -132, 64, 12);
+            HGroup(chipsRow, 8, null, TextAnchor.MiddleCenter);
 
             taskStrip = Box(sf, "TaskStrip", Hex(0xFFD45E), UiKit.Rounded, 14);
             Sticker(taskStrip.GetComponent<Image>(), 4f, 7f);
-            Place(taskStrip, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -212), new Vector2(1040, 108));
+            TopBar(taskStrip, -212, 108, 20);
             taskStrip.localEulerAngles = new Vector3(0, 0, 0.5f);
             taskStrip.GetComponent<Image>().raycastTarget = true;
             var stripButton = taskStrip.gameObject.AddComponent<Button>();
@@ -132,19 +132,33 @@ namespace Taller
             dockBg.offsetMin = new Vector2(0, -80);
             var row = Node("Row", dock);
             Stretch(row);
-            HGroup(row, 16, new RectOffset(28, 28, 26, 24), TextAnchor.MiddleCenter, true);
-            var hint = Btn(row, "Hint", "Pista", 36, Amber, Ink, 32, OnHint, Icons.Bulb);
+            HGroup(row, 12, new RectOffset(20, 20, 26, 24), TextAnchor.MiddleCenter, true);
+            var hint = Btn(row, "Hint", "Pista", 30, Amber, Ink, 30, OnHint, Icons.Bulb);
             Le(hint.gameObject, -1, -1, 1);
             hintCostText = Txt(hint.GetComponent<RectTransform>(), "", 20, Ink, TextAnchor.LowerCenter, Face.Mono);
             Stretch(hintCostText.rectTransform);
             hintCostText.rectTransform.offsetMin = new Vector2(0, 6);
-            var goals = Btn(row, "Goals", "Tareas", 36, Panel, Ink, 32, ShowTasks, Icons.List);
-            Le(goals.gameObject, -1, -1, 1);
+            var goals = Btn(row, "Goals", "Tareas", 30, Panel, Ink, 30, ShowTasks, Icons.List);
+            Le(goals.gameObject, -1, -1, 1.1f);
             goalsLabel = goals.GetComponentInChildren<Text>();
-            powerButton = Btn(row, "Power", "ENCENDER", 34, Accent, Chalk, 32, OnPower, Icons.Power, Face.Title);
-            Le(powerButton.gameObject, -1, -1, 1.5f);
-            powerIcon = powerButton.GetComponentsInChildren<Image>().Skip(1).First();
+            var solution = Btn(row, "Solution", "Solución", 30, Panel, Ink, 30, ShowSolution, Icons.Check);
+            Le(solution.gameObject, -1, -1, 1.1f);
+            powerButton = Btn(row, "Power", "ENCENDER", 28, Accent, Chalk, 30, OnPower, Icons.Power, Face.Title);
+            Le(powerButton.gameObject, -1, -1, 1.35f);
+            powerIcon = powerButton.GetComponentsInChildren<Image>().First(i => i.sprite == Icons.Power);
             powerLabel = powerButton.GetComponentInChildren<Text>();
+
+            // camera shortcuts: the back of the case is hard to reach by dragging
+            var views = Node("Views", sf);
+            Place(views, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-10, 120), new Vector2(112, 230));
+            VGroup(views, 10, null, TextAnchor.UpperRight);
+            string[] viewNames = { "Cristal", "Frente", "Atrás" };
+            for (int i = 0; i < 3; i++)
+            {
+                int index = i;
+                var v = Btn(views, "View" + i, viewNames[i], 22, Panel, Ink, 20, () => app.ShowView(index));
+                Le(v.gameObject, 112, 68);
+            }
 
             // part sheet
             sheet = Box(s.rt, "Sheet", Glass, UiKit.Rounded, 36);
@@ -165,7 +179,7 @@ namespace Taller
         {
             toast = Box(safe, "Toast", Glass, UiKit.Rounded, 30);
             Sticker(toast.GetComponent<Image>(), 5f, 8f);
-            Place(toast, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -400), new Vector2(940, 0));
+            TopBar(toast, -400, 0, 60);
             toast.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             VGroup(toast, 0, new RectOffset(54, 36, 26, 28), TextAnchor.MiddleLeft);
             toastGroup = toast.gameObject.AddComponent<CanvasGroup>();
@@ -183,7 +197,7 @@ namespace Taller
 
             bootCard = Box(safe, "BootCard", Glass, UiKit.Rounded, 34);
             Sticker(bootCard.GetComponent<Image>(), 5f, 10f);
-            Place(bootCard, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -400), new Vector2(940, 0));
+            TopBar(bootCard, -400, 0, 60);
             bootCard.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             bootGroup = bootCard.gameObject.AddComponent<CanvasGroup>();
             bootGroup.alpha = 0f;
@@ -279,6 +293,7 @@ namespace Taller
         void Chip(string text, Color dot, ActionId action, PartId part)
         {
             var chip = Pill(chipsRow, "Chip_" + part, Glass);
+            chip.GetComponent<HorizontalLayoutGroup>().padding = new RectOffset(16, 18, 8, 10);
             chip.GetComponent<Image>().raycastTarget = true;
             var button = chip.gameObject.AddComponent<Button>();
             button.targetGraphic = chip.GetComponent<Image>();
@@ -288,7 +303,7 @@ namespace Taller
             chip.GetComponent<HorizontalLayoutGroup>().padding = new RectOffset(20, 22, 8, 8);
             chip.GetComponent<HorizontalLayoutGroup>().spacing = 10;
             Le(Sticker(Box(chip, "Dot", dot, UiKit.Circle).GetComponent<Image>(), 2.5f, 0f).gameObject, 22, 22);
-            Le(Txt(chip, text, 26, Ink, TextAnchor.MiddleCenter, Face.BodyBold).gameObject, -1, -1, 0);
+            Le(Txt(chip, text, 23, Ink, TextAnchor.MiddleCenter, Face.BodyBold).gameObject, -1, -1, 0);
         }
 
         // ---- part sheet ----
@@ -300,6 +315,11 @@ namespace Taller
             var session = app.session;
             if (!app.selected.HasValue)
             {
+                if (!app.HowTo)
+                {
+                    sheet.gameObject.SetActive(false);
+                    return;
+                }
                 var task = app.CurrentTaskDef;
                 var col = Node("Empty", sheetContent);
                 VGroup(col, 8);
@@ -308,7 +328,12 @@ namespace Taller
                     Txt(col, "¡Todas las tareas listas!", 40, Green, TextAnchor.MiddleLeft, Face.Title);
                     return;
                 }
-                Txt(col, "CÓMO HACERLO", 20, Accent, TextAnchor.MiddleLeft, Face.Mono);
+                var howHead = Node("HowHead", col);
+                Le(howHead.gameObject, -1, 60);
+                HGroup(howHead, 12, null, TextAnchor.MiddleLeft);
+                Le(Txt(howHead, "CÓMO HACERLO", 20, Accent, TextAnchor.MiddleLeft, Face.Mono).gameObject, -1, -1, 1);
+                var hide = Btn(howHead, "HideHow", "", 24, PanelHi, Ink, 16, () => app.SetHowTo(false), Icons.Close);
+                Le(hide.gameObject, 56, 56);
                 Txt(col, task.how, 34, Ink, TextAnchor.UpperLeft);
                 return;
             }
@@ -499,7 +524,7 @@ namespace Taller
         IEnumerator BootRoutine(List<Image> dots, string pattern, Color tone)
         {
             bootGroup.alpha = 0f;
-            StartCoroutine(UiAnim.Slide(bootCard, new Vector2(0, -190), new Vector2(0, -250), 0.3f));
+            StartCoroutine(UiAnim.Slide(bootCard, new Vector2(0, -340), new Vector2(0, -400), 0.3f));
             yield return UiAnim.Fade(bootGroup, 1f, 0.2f);
             for (int i = 0; i < dots.Count; i++)
             {

@@ -19,7 +19,7 @@ namespace Taller
         DiskInsert, DiskScrew, DiskConnect,
     }
 
-    public enum CleanTool { CompressedAir, AntistaticBrush, Vacuum, WetCloth }
+    public enum CleanTool { CompressedAir, AntistaticBrush, Vacuum, WetCloth, Alcohol }
 
     public enum RamState { Empty, Loose, Seated }
 

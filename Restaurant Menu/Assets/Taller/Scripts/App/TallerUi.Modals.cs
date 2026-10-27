@@ -126,6 +126,64 @@ namespace Taller
             });
         }
 
+        // ---- full solution ----
+
+        void ShowSolution()
+        {
+            var session = app.session;
+            if (session == null) return;
+            if (session.solutionViewed) { ShowSolutionList(); return; }
+            ShowModal(card =>
+            {
+                Txt(card, "¿VER LA SOLUCIÓN?", 56, Ink, TextAnchor.MiddleLeft, Face.Title);
+                Txt(card, "Te muestro el procedimiento completo, paso a paso, con el porqué de cada uno. Cuenta como ayuda completa y cuesta " + Session.HelpCost + " puntos.", 36, Muted, TextAnchor.UpperLeft);
+                var yes = Btn(card, "ShowSolution", "VER SOLUCIÓN  −" + Session.HelpCost, 36, Accent, Chalk, 30, () =>
+                {
+                    session.ChargeSolution();
+                    app.Refresh();
+                    ShowSolutionList();
+                }, null, Face.Title);
+                Le(yes.gameObject, -1, 112);
+                var no = Btn(card, "KeepTrying", "Mejor sigo intentando", 34, PanelHi, Ink, 30, CloseModal);
+                Le(no.gameObject, -1, 100);
+            });
+        }
+
+        void ShowSolutionList()
+        {
+            var session = app.session;
+            ShowModal(card =>
+            {
+                Txt(card, "CASO " + app.level.number + " · " + app.level.title.ToUpperInvariant(), 22, Accent, TextAnchor.MiddleLeft, Face.Mono);
+                Txt(card, "Solución paso a paso", 54, Ink, TextAnchor.MiddleLeft, Face.Title);
+                var scroll = ScrollList(card, "SolutionList", out var list, 14, new RectOffset(0, 0, 4, 10));
+                Le(scroll.gameObject, -1, 900);
+                for (int i = 0; i < session.Tasks.Length; i++)
+                {
+                    var task = session.Tasks[i];
+                    bool done = task.done(session);
+                    var row = Box(list, "Step" + (i + 1), done ? PanelHi : Hex(0xFFFFFF), UiKit.Rounded, 22);
+                    Sticker(row.GetComponent<Image>(), 3.5f, 0f);
+                    HGroup(row, 16, new RectOffset(18, 14, 16, 16), TextAnchor.UpperLeft, false, false);
+                    var badge = Box(row, "Badge", done ? Green : Accent, UiKit.Rounded, 16);
+                    Sticker(badge.GetComponent<Image>(), 3f, 0f);
+                    Le(badge.gameObject, 64, 64);
+                    if (done) { var mark = Icon(badge, Icons.Check, Chalk, 42); mark.rectTransform.sizeDelta = new Vector2(42, 42); }
+                    else Stretch(Txt(badge, (i + 1).ToString(), 34, Chalk, TextAnchor.MiddleCenter, Face.Title).rectTransform);
+                    var col = Node("Col", row);
+                    Le(col.gameObject, -1, -1, 1);
+                    VGroup(col, 4, null, TextAnchor.UpperLeft);
+                    Txt(col, task.text, 34, done ? Muted : Ink, TextAnchor.UpperLeft, Face.BodyBold);
+                    Txt(col, task.how, 28, Ink, TextAnchor.UpperLeft);
+                    if (!string.IsNullOrEmpty(task.why)) Txt(col, "Por qué: " + task.why, 26, Muted, TextAnchor.UpperLeft);
+                    var go = Btn(row, "GoTo", "", 28, Accent, Chalk, 18, () => { CloseModal(); app.GoToTask(task); }, Icons.Play);
+                    Le(go.gameObject, 72, 72);
+                }
+                var close = Btn(card, "Close", "CERRAR", 36, Accent, Chalk, 30, CloseModal, null, Face.Title);
+                Le(close.gameObject, -1, 104);
+            });
+        }
+
         // ---- settings ----
 
         void ShowSettings()
@@ -136,6 +194,7 @@ namespace Taller
                 SwitchRow(card, "Efectos de sonido", Icons.Sound, app.audio.enabledSounds, () => app.ToggleSound());
                 SwitchRow(card, "Música", Icons.Play, app.audio.enabledMusic, () => app.ToggleMusic());
                 SwitchRow(card, "Vibración", Icons.Bulb, Haptics.Enabled, () => app.ToggleHaptics());
+                SwitchRow(card, "Ayuda «Cómo hacerlo»", Icons.Eye, app.HowTo, () => app.SetHowTo(!app.HowTo));
                 var close = Btn(card, "Close", "LISTO", 38, Accent, Chalk, 32, CloseModal, null, Face.Title);
                 Le(close.gameObject, -1, 112);
             });
@@ -248,6 +307,7 @@ namespace Taller
                     var task = session.Tasks[i];
                     bool done = task.done(session);
                     bool isCurrent = i == current;
+                    if (isCurrent) task = app.CurrentTaskDef ?? task;
                     RectTransform row;
                     if (isCurrent)
                     {
@@ -384,11 +444,13 @@ namespace Taller
                 (CleanTool.AntistaticBrush, "Brocha antiestática", "Suave, no genera estática."),
                 (CleanTool.Vacuum, "Aspiradora", "Potente y rápida."),
                 (CleanTool.WetCloth, "Trapo húmedo", "Para quitar la suciedad pegada."),
+                (CleanTool.Alcohol, "Alcohol isopropílico", "Con un paño sin pelusa."),
             };
             ShowModal(card =>
             {
+                Txt(card, PartInfo.Name(part).ToUpperInvariant(), 22, Accent, TextAnchor.MiddleLeft, Face.Mono);
                 Txt(card, "¿Con qué lo limpias?", 54, Ink, TextAnchor.MiddleLeft, Face.Title);
-                Txt(card, "Piensa en la estática y en la humedad.", 32, Muted, TextAnchor.MiddleLeft);
+                Txt(card, "Cada pieza pide una herramienta distinta. Piensa en la estática, la humedad y los residuos.", 30, Muted, TextAnchor.UpperLeft);
                 foreach (var (tool, name, hint) in tools)
                 {
                     var t = tool;

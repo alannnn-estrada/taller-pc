@@ -62,6 +62,34 @@ namespace Taller.Tests
         }
 
         [Test]
+        public void TheRightCleaningToolDependsOnThePart()
+        {
+            Assert.IsTrue(Session.JudgeTool(PartId.FanFront, CleanTool.Alcohol).ok);
+            Assert.IsFalse(Session.JudgeTool(PartId.CpuFan, CleanTool.Alcohol).ok);
+            Assert.IsFalse(Session.JudgeTool(PartId.Gpu, CleanTool.Alcohol).ok);
+            Assert.IsFalse(Session.JudgeTool(PartId.PsuFan, CleanTool.Alcohol).ok);
+            StringAssert.Contains("fuente", Session.JudgeTool(PartId.PsuFan, CleanTool.Vacuum).reason);
+            foreach (PartId p in new[] { PartId.FanFront, PartId.CpuFan, PartId.Gpu, PartId.PsuFan })
+            {
+                Assert.IsTrue(Session.JudgeTool(p, CleanTool.CompressedAir).ok);
+                Assert.IsTrue(Session.JudgeTool(p, CleanTool.AntistaticBrush).ok);
+                Assert.IsFalse(Session.JudgeTool(p, CleanTool.Vacuum).ok);
+                Assert.IsFalse(Session.JudgeTool(p, CleanTool.WetCloth).ok);
+            }
+        }
+
+        [Test]
+        public void AlcoholOnTheGpuCostsLittleAndCleansNothing()
+        {
+            var s = Start(1);
+            Safe(s);
+            int before = s.score;
+            s.Do(ActionId.Clean, PartId.Gpu, (int)CleanTool.Alcohol);
+            Assert.AreEqual(before - 3, s.score);
+            Assert.AreEqual(0.85f, s.sim.dustGpu, 1e-4);
+        }
+
+        [Test]
         public void CleaningAsksForATool()
         {
             var s = Start(1);
@@ -274,6 +302,20 @@ namespace Taller.Tests
             var s = Start(1);
             s.ChargeHelp();
             Assert.AreEqual(100 - Session.HelpCost, s.score);
+        }
+
+        [Test]
+        public void ASwitchedOffPsuBecomesTheActiveStepBeforeThePowerTest()
+        {
+            var s = Start(1);
+            for (int guard = 0; guard < 40 && s.CurrentTask >= 0 && s.CurrentTask < s.Tasks.Length - 1; guard++)
+                foreach (var (action, part, arg) in s.Tasks[s.CurrentTask].auto) s.Do(action, part, arg);
+            s.Do(ActionId.SwitchOff, PartId.PsuSwitch);
+            var active = s.ActiveTask;
+            Assert.AreEqual(PartId.PsuSwitch, active.part);
+            foreach (var (action, part, arg) in active.auto) s.Do(action, part, arg);
+            foreach (var (action, part, arg) in s.ActiveTask.auto) s.Do(action, part, arg);
+            Assert.IsTrue(s.won);
         }
 
         [Test]

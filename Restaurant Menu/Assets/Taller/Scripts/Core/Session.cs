@@ -67,6 +67,16 @@ namespace Taller
         public const int HelpCost = 10;
 
         public int helpUsed;
+        public bool solutionViewed;
+
+        /// <summary>Opening the full step-by-step solution counts as the complete answer and costs points once.</summary>
+        public void ChargeSolution()
+        {
+            if (solutionViewed) return;
+            solutionViewed = true;
+            ChargeHelp();
+            log[log.Count - 1].text = "Viste la solución paso a paso";
+        }
 
         /// <summary>Times the player touched things while plugged in or without discharging static.</summary>
         public int SafetyFaults
@@ -82,6 +92,19 @@ namespace Taller
         public bool Did(ActionId a, PartId p) => history.Contains((a, p));
 
         public TaskDef[] Tasks => level.tasks;
+
+        /// <summary>The step to show now: the checklist's next one, unless the player undid something that blocks powering on.</summary>
+        public TaskDef ActiveTask
+        {
+            get
+            {
+                int i = CurrentTask;
+                if (i < 0) return null;
+                var task = level.tasks[i];
+                if (task.auto.Any(a => a.action == ActionId.PowerOn)) return TaskLists.Blocker(this) ?? task;
+                return task;
+            }
+        }
 
         public int CurrentTask
         {
@@ -298,16 +321,12 @@ namespace Taller
                 o.warning = warn;
             }
 
-            switch ((CleanTool)arg)
+            var verdict = JudgeTool(p, (CleanTool)arg);
+            if (!verdict.ok)
             {
-                case CleanTool.Vacuum:
-                    o.delta += Penalize("vacuum", 10, "Usaste aspiradora: genera estática y puede dañar piezas.");
-                    Say(o, Tone.Bad, "Mala idea: la aspiradora genera estática. Elige aire comprimido o una brocha antiestática.", "error");
-                    return;
-                case CleanTool.WetCloth:
-                    o.delta += Penalize("wet", 15, "Usaste un trapo húmedo: la humedad daña los componentes.");
-                    Say(o, Tone.Bad, "Nunca uses líquidos dentro de la PC. Elige aire comprimido o una brocha antiestática.", "error");
-                    return;
+                o.delta += Penalize(verdict.key, verdict.penalty, "Limpiaste con la herramienta equivocada: " + PartInfo.Name(p).ToLowerInvariant() + ".");
+                Say(o, verdict.penalty >= 10 ? Tone.Bad : Tone.Warn, verdict.reason, "error");
+                return;
             }
             switch (p)
             {
@@ -317,7 +336,41 @@ namespace Taller
                 case PartId.Gpu: sim.dustGpu = 0f; break;
                 default: sim.dustPsu = 0f; break;
             }
-            Say(o, Tone.Good, "Quitaste el polvo de " + PartInfo.Name(p).ToLowerInvariant() + ".", "clean");
+            Say(o, Tone.Good, "Quitaste el polvo de " + PartInfo.Name(p).ToLowerInvariant() + ". " + verdict.reason, "clean");
+        }
+
+        /// <summary>Whether a cleaning tool suits a part, and why: the answer depends on what the part is.</summary>
+        public static (bool ok, int penalty, string key, string reason) JudgeTool(PartId part, CleanTool tool)
+        {
+            bool psu = part == PartId.PsuFan;
+            bool heatsink = part == PartId.CpuFan || part == PartId.CpuCooler;
+            bool gpu = part == PartId.Gpu;
+            bool caseFan = part == PartId.FanFront || part == PartId.FanRear;
+            switch (tool)
+            {
+                case CleanTool.CompressedAir:
+                    return (true, 0, null, psu ? "Aire comprimido desde afuera, sin abrir la fuente: es lo correcto."
+                        : heatsink || gpu ? "Aire comprimido en ráfagas cortas, sujetando las aspas para que no giren de más."
+                        : "Aire comprimido en ráfagas cortas: saca el polvo sin tocar nada.");
+                case CleanTool.AntistaticBrush:
+                    return (true, 0, null, "La brocha antiestática sacude el polvo sin generar estática.");
+                case CleanTool.Vacuum:
+                    return (false, 10, "vacuum", psu
+                        ? "No uses aspiradora: genera estática y la fuente guarda carga eléctrica peligrosa aunque esté desconectada."
+                        : "No uses aspiradora: sus plásticos generan estática que puede dañar chips y puede girar las aspas más rápido de lo normal.");
+                case CleanTool.WetCloth:
+                    return (false, 15, "wet", psu
+                        ? "Nunca mojes la fuente: el agua dentro causa cortos y puede dar descarga."
+                        : "Nunca uses líquidos dentro de la PC: la humedad causa cortos y corrosión, aunque esté apagada.");
+                default:
+                    if (caseFan)
+                        return (true, 0, null, "El alcohol isopropílico con un paño sin pelusa sirve para grasa pegada; con la PC apagada y dejándolo secar.");
+                    if (heatsink)
+                        return (false, 3, "alcohol", "No hace falta: deja residuos entre las aletas. El alcohol se usa para quitar pasta térmica, no el polvo.");
+                    if (gpu)
+                        return (false, 3, "alcohol", "No lo uses sobre la tarjeta de video: puede dañar etiquetas y componentes. El aire o la brocha limpian mejor.");
+                    return (false, 10, "alcohol", "No abras ni mojes la fuente: guarda carga eléctrica peligrosa. Solo límpiala por fuera con aire comprimido.");
+            }
         }
 
         void Reseat(Outcome o, PartId p)

@@ -135,6 +135,20 @@ namespace Taller
             zoom = 1f;
         }
 
+        /// <summary>0 = glass side, 1 = front of the case, 2 = back of the case.</summary>
+        public void ViewPreset(int index)
+        {
+            if (Mode == ViewMode.Ar)
+            {
+                arYaw = index == 1 ? 90f : index == 2 ? 270f : 180f;
+                return;
+            }
+            goal = PcView.ViewFor(null);
+            goal.yaw = index == 1 ? 88f : index == 2 ? -88f : 24f;
+            goal.distance = index == 0 ? 2.0f : 1.5f;
+            zoom = 1f;
+        }
+
         public void Showcase()
         {
             Focus(null);

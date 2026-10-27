@@ -233,6 +233,16 @@ namespace Taller
             rt.offsetMin = rt.offsetMax = Vector2.zero;
         }
 
+        /// <summary>Pins a bar to the top edge, as wide as the screen minus a margin (so narrow phones do not clip it).</summary>
+        public static void TopBar(RectTransform rt, float y, float height, float margin)
+        {
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(0.5f, 1f);
+            rt.offsetMin = new Vector2(margin, y - height);
+            rt.offsetMax = new Vector2(-margin, y);
+        }
+
         public static void Fill(RectTransform rt, Vector2 min, Vector2 max, Vector2 offsetMin, Vector2 offsetMax)
         {
             rt.anchorMin = min;

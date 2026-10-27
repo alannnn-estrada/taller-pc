@@ -45,6 +45,7 @@ namespace Taller
             public float radius = 0.003f;
             public float lift = 0.03f;
             public Func<float> target;
+            public MeshCollider touch;
         }
 
         readonly List<FanRig> fans = new();
@@ -178,7 +179,7 @@ namespace Taller
 
         Texture2D dustTexture;
 
-        CableRig Cable(string name, Material m, float radius, Vector3[] head, Vector3 plugged, Vector3 loose, Transform end, Func<float> target, float lift = 0.03f)
+        CableRig Cable(string name, Material m, float radius, Vector3[] head, Vector3 plugged, Vector3 loose, Transform end, Func<float> target, float lift = 0.03f, PartId? touch = null)
         {
             var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
             go.transform.SetParent(root, false);
@@ -189,6 +190,11 @@ namespace Taller
                 filter = go.GetComponent<MeshFilter>(), head = head, plugged = plugged, loose = loose,
                 end = end, radius = radius, target = target, lift = lift, t = target(),
             };
+            if (touch.HasValue)
+            {
+                go.AddComponent<PcPart>().id = touch.Value;
+                rig.touch = go.AddComponent<MeshCollider>();
+            }
             cables.Add(rig);
             UpdateCable(rig, 0f, true);
             return rig;
@@ -204,6 +210,7 @@ namespace Taller
             if (c.mesh != null) Destroy(c.mesh);
             c.mesh = Gen.Tube(Gen.Curve(ctrl, 6), c.radius, 6);
             c.filter.sharedMesh = c.mesh;
+            if (c.touch != null) c.touch.sharedMesh = c.mesh;
             if (c.end != null) c.end.localPosition = e;
         }
 
@@ -356,6 +363,9 @@ namespace Taller
             Gen.Box(deskGroup.transform, "DeskPad", new Vector3(-0.2f, 0.0006f, 0.2f), new Vector3(1.0f, 0.0012f, 0.4f), Gen.Mat(Gen.Hex(0x1d2430), 0f, 0.2f));
             BuildDecor();
             var strip = Gen.Box(root, "PowerStrip", new Vector3(-0.66f, 0.012f, 0.14f), new Vector3(0.22f, 0.024f, 0.05f), white);
+            strip.gameObject.AddComponent<PcPart>().id = PartId.PowerCable;
+            var stripBox = strip.gameObject.AddComponent<BoxCollider>();
+            stripBox.size = new Vector3(1.1f, 2.2f, 1.6f);
             Gen.Box(strip, "Switch", new Vector3(0.3f, 0.5f, 0.52f), new Vector3(0.1f, 0.12f, 0.05f), Gen.Mat(Gen.Hex(0xd7413f), 0f, 0.3f, 0.6f));
         }
 
@@ -477,7 +487,7 @@ namespace Taller
                 Gen.Box(t, "Pcie" + i, L(-0.045f, 0.098f + i * 0.045f, -0.0835f), new Vector3(0.16f, 0.006f, 0.005f), black);
             Gen.Box(t, "Atx24", L(0.108f, 0.2f, -0.081f), new Vector3(0.008f, 0.05f, 0.012f), white);
             for (int i = 0; i < 4; i++)
-                Gen.Box(t, "Sata" + i, L(0.1f, 0.095f + i * 0.0085f, -0.0835f), new Vector3(0.016f, 0.006f, 0.006f), black);
+                Gen.Box(t, "Sata" + i, L(0.1f, 0.28f + i * 0.0085f, -0.0835f), new Vector3(0.016f, 0.006f, 0.006f), black);
             Gen.Cyl(t, "Speaker", L(0.01f, 0.115f, -0.0835f), 0.008f, 0.004f, gold, Quaternion.Euler(90, 0, 0));
             // The motherboard's own video port on the rear panel.
             Gen.Box(root, "BoardIo", new Vector3(-0.2185f, 0.29f, -0.07f), new Vector3(0.006f, 0.05f, 0.045f), Gen.Mat(Gen.Hex(0x20242b), 0.8f, 0.5f));
@@ -507,7 +517,7 @@ namespace Taller
             var sw = Part(PartId.PsuSwitch, root, "PsuSwitch", new Vector3(-0.2235f, 0.022f, 0.055f));
             Gen.Box(sw.transform, "Plate", Vector3.zero, new Vector3(0.004f, 0.026f, 0.018f), black);
             rocker = Gen.Box(sw.transform, "Rocker", new Vector3(-0.0022f, 0, 0), new Vector3(0.004f, 0.016f, 0.011f), Gen.Mat(Gen.Hex(0xe14b4b), 0f, 0.3f, 0.5f));
-            Col(sw.transform, Vector3.zero, new Vector3(0.03f, 0.04f, 0.04f));
+            Col(sw.transform, Vector3.zero, new Vector3(0.07f, 0.08f, 0.08f));
         }
 
         void BuildCooler()
@@ -645,7 +655,7 @@ namespace Taller
             Cable("PowerCable", rubber, 0.0035f,
                 new[] { new Vector3(-0.2255f, 0.06f, 0f), new Vector3(-0.27f, 0.02f, 0.0f), new Vector3(-0.38f, 0.008f, 0.06f), new Vector3(-0.5f, 0.012f, 0.12f) },
                 new Vector3(-0.6f, 0.012f, 0.14f), new Vector3(-0.46f, 0.012f, 0.33f), plug.transform,
-                () => sim.wallPlugged ? 1f : 0f, 0.05f);
+                () => sim.wallPlugged ? 1f : 0f, 0.05f, PartId.PowerCable);
 
             // Video cable: plug on the GPU port or on the motherboard port, other end behind the monitor.
             var vplug = Part(PartId.VideoCable, root, "VideoPlug", new Vector3(-0.234f, 0.145f, -0.045f));
@@ -654,10 +664,10 @@ namespace Taller
             Cable("VideoCable", rubber, 0.0028f,
                 new[] { new Vector3(-0.66f, 0.2f, -0.2f), new Vector3(-0.5f, 0.1f, -0.2f), new Vector3(-0.36f, 0.12f, -0.12f) },
                 new Vector3(-0.234f, 0.145f, -0.045f), new Vector3(-0.234f, 0.29f, -0.07f), vplug.transform,
-                () => sim.video == VideoPort.Gpu ? 1f : 0f, 0.0f);
+                () => sim.video == VideoPort.Gpu ? 1f : 0f, 0.0f, PartId.VideoCable);
 
             // Front-panel cable: from the front of the case to the FRONT PANEL header on the board.
-            var fh = Part(PartId.FrontHeader, root, "FrontHeader", new Vector3(0.075f, 0.1f, -0.082f));
+            var fh = Part(PartId.FrontHeader, root, "FrontHeader", new Vector3(0.1025f, 0.15f, -0.082f));
             Gen.Box(fh.transform, "Socket", Vector3.zero, new Vector3(0.026f, 0.012f, 0.006f), black);
             var conn = new GameObject("Connector").transform;
             conn.SetParent(root, false);
@@ -666,9 +676,9 @@ namespace Taller
                 Gen.Box(conn, "Wire" + i, new Vector3(-0.009f + i * 0.006f, -0.007f, 0), new Vector3(0.002f, 0.006f, 0.002f), Gen.Mat(Led(i * 0.25f, 0.9f), 0f, 0.3f));
             Col(fh.transform, new Vector3(0, 0, 0.004f), new Vector3(0.045f, 0.03f, 0.04f));
             Cable("FrontCable", Gen.Mat(Gen.Hex(0x2b2f37), 0f, 0.3f), 0.0045f,
-                new[] { new Vector3(0.208f, 0.06f, -0.07f), new Vector3(0.16f, 0.07f, -0.078f), new Vector3(0.11f, 0.085f, -0.08f) },
-                new Vector3(0.075f, 0.1f, -0.0775f), new Vector3(0.06f, 0.075f, -0.04f), conn,
-                () => sim.frontHeaderOn ? 1f : 0f, 0.015f);
+                new[] { new Vector3(0.208f, 0.06f, -0.07f), new Vector3(0.17f, 0.09f, -0.078f), new Vector3(0.125f, 0.12f, -0.08f) },
+                new Vector3(0.1025f, 0.15f, -0.0775f), new Vector3(0.16f, 0.2f, -0.02f), conn,
+                () => sim.frontHeaderOn ? 1f : 0f, 0.015f, PartId.FrontHeader);
 
             // CPU fan cable.
             var fconn = new GameObject("FanConnector").transform;
@@ -677,7 +687,7 @@ namespace Taller
             cpuFanCableRig = Cable("CpuFanCable", Gen.Mat(Gen.Hex(0x1b1d22), 0f, 0.3f), 0.0025f,
                 new[] { new Vector3(-0.07f, 0.327f, 0.0f), new Vector3(-0.07f, 0.334f, -0.03f) },
                 new Vector3(-0.07f, 0.34f, -0.0795f), new Vector3(-0.03f, 0.3f, -0.02f), fconn,
-                () => sim.cpuFanConnected ? 1f : 0f, 0.02f);
+                () => sim.cpuFanConnected ? 1f : 0f, 0.02f, PartId.CpuFanHeader);
 
             // Decorative: 24-pin and GPU power cables.
             var sleeve = Gen.Mat(Gen.Hex(0x15171c), 0f, 0.25f);
@@ -720,9 +730,9 @@ namespace Taller
             conn.SetParent(root, false);
             Gen.Box(conn, "Block", Vector3.zero, new Vector3(0.016f, 0.01f, 0.01f), Gen.Mat(Gen.Hex(0xd6403a), 0f, 0.35f));
             diskCable = Cable("DiskCable", Gen.Mat(Gen.Hex(0xd6403a), 0f, 0.3f), 0.003f,
-                new[] { new Vector3(0.105f, 0.125f, -0.078f), new Vector3(0.15f, 0.1f, -0.06f), new Vector3(0.16f, 0.07f, -0.03f) },
+                new[] { new Vector3(0.1f, 0.28f, -0.078f), new Vector3(0.125f, 0.25f, -0.06f), new Vector3(0.15f, 0.14f, -0.04f), new Vector3(0.16f, 0.07f, -0.03f) },
                 new Vector3(0.082f, 0.078f, -0.02f), new Vector3(0.17f, 0.15f, 0.12f), conn,
-                () => sim.diskConnected ? 1f : 0f, 0.02f);
+                () => sim.diskConnected ? 1f : 0f, 0.02f, PartId.DiskBay);
         }
 
         void BuildMonitor()
@@ -926,7 +936,7 @@ namespace Taller
                 case PartId.Gpu:
                     return new View { target = new Vector3(-0.05f, 0.145f, -0.03f), yaw = 12f, pitch = 14f, distance = 0.6f };
                 case PartId.FrontHeader:
-                    return new View { target = new Vector3(0.08f, 0.1f, -0.07f), yaw = 15f, pitch = 10f, distance = 0.4f };
+                    return new View { target = new Vector3(0.1f, 0.15f, -0.07f), yaw = 15f, pitch = 10f, distance = 0.5f };
                 case PartId.Motherboard:
                     return new View { target = new Vector3(-0.04f, 0.215f, -0.05f), yaw = 10f, pitch = 10f, distance = 0.8f };
                 case PartId.FanFront: case PartId.PowerButton:

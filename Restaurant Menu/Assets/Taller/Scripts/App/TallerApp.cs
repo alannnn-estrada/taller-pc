@@ -62,6 +62,34 @@ namespace Taller
             Changed?.Invoke();
         }
 
+        const string PrefHowTo = "taller.howto";
+
+        /// <summary>Whether the "how to do it" card shows under the PC when nothing is selected.</summary>
+        public bool HowTo => PlayerPrefs.GetInt(PrefHowTo, 1) == 1;
+
+        public void SetHowTo(bool on)
+        {
+            PlayerPrefs.SetInt(PrefHowTo, on ? 1 : 0);
+            Changed?.Invoke();
+        }
+
+        public void Refresh() => Changed?.Invoke();
+
+        /// <summary>Camera shortcut: 0 glass side, 1 front, 2 back.</summary>
+        public void ShowView(int index)
+        {
+            if (selected.HasValue) Select(null);
+            rig.ViewPreset(index);
+            audio.Play("tap");
+        }
+
+        public void GoToTask(TaskDef task)
+        {
+            if (task == null) return;
+            guided = true;
+            Select(task.part);
+        }
+
         public void ToggleMusic()
         {
             audio.enabledMusic = !audio.enabledMusic;
@@ -169,6 +197,12 @@ namespace Taller
             Perform(action, selected.Value, arg);
         }
 
+        static readonly System.Collections.Generic.HashSet<ActionId> Closing = new()
+        {
+            ActionId.OpenPanel, ActionId.ClosePanel, ActionId.Unplug, ActionId.Plug, ActionId.Ground, ActionId.SwitchOn, ActionId.SwitchOff,
+            ActionId.Connect, ActionId.Reseat, ActionId.VideoToGpu, ActionId.VideoToBoard, ActionId.PowerOn, ActionId.PowerOff, ActionId.Clean,
+        };
+
         public void Perform(ActionId action, PartId part, int arg = 0)
         {
             var o = session.Do(action, part, arg);
@@ -192,6 +226,8 @@ namespace Taller
             if (o.warning != null) StartCoroutine(DelayedToast(o.warning, Tone.Warn, 1.4f));
             Acted?.Invoke(o);
             if (o.won) StartCoroutine(FinishAfter(2.6f));
+            // One-shot actions finish with the part: close its sheet and pull the camera back. Multi-step jobs keep it open.
+            if (o.tone == Tone.Good && selected.HasValue && Closing.Contains(action)) Select(null);
             Changed?.Invoke();
         }
 
@@ -226,6 +262,7 @@ namespace Taller
             for (int i = 1; i <= Levels.All.Length; i++) PlayerPrefs.DeleteKey(PrefStars + i);
             PlayerPrefs.DeleteKey(PrefTutorial);
             PlayerPrefs.DeleteKey(PrefVariant);
+            PlayerPrefs.DeleteKey(PrefHowTo);
             tutorialSeen = false;
             PlayerPrefs.Save();
             Changed?.Invoke();
@@ -249,9 +286,7 @@ namespace Taller
         {
             get
             {
-                if (session == null) return null;
-                int i = session.CurrentTask;
-                return i < 0 ? null : session.Tasks[i];
+                return session?.ActiveTask;
             }
         }
 

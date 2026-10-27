@@ -7,6 +7,7 @@ namespace Taller
     {
         public string text;
         public string how;
+        public string why;
         public PartId part;
         public Func<Session, bool> done;
         /// <summary>The taps that complete this task when the player asks for help.</summary>
@@ -19,7 +20,50 @@ namespace Taller
         const int Air = (int)CleanTool.CompressedAir;
 
         static TaskDef T(string text, string how, PartId part, Func<Session, bool> done, params (ActionId, PartId, int)[] auto) =>
-            new TaskDef { text = text, how = how, part = part, done = done, auto = auto };
+            new TaskDef { text = text, how = how, why = Why(text), part = part, done = done, auto = auto };
+
+        static string Why(string text)
+        {
+            switch (text)
+            {
+                case "Desconecta el cable de la pared": return "Sin corriente no hay riesgo de descarga ni de dañar piezas al tocarlas.";
+                case "Sube el interruptor de la fuente": return "En O la fuente no da energía; en I sí. Sin eso la PC no enciende aunque todo lo demás esté bien.";
+                case "Cierra el panel lateral": return "Con el panel abierto es más riesgoso encender y el aire no circula bien.";
+                case "Descarga la estática": return "La electricidad estática de tu cuerpo puede quemar chips sin que lo notes.";
+                case "Quita el panel lateral": return "Es la puerta a las piezas; se abre solo con la PC desconectada.";
+                case "Limpia los ventiladores frontales": return "Meten aire fresco: con polvo giran lento y el equipo se calienta.";
+                case "Limpia el ventilador trasero": return "Saca el aire caliente; si se tapa, el calor se queda dentro.";
+                case "Limpia el ventilador del procesador": return "Enfría el chip principal; con polvo gira con dificultad y sube la temperatura.";
+                case "Limpia la tarjeta de video": return "Sus ventiladores se llenan de polvo: la tarjeta se calienta y hace ruido.";
+                case "Limpia el ventilador de la fuente": return "Enfría la fuente; se limpia por fuera con aire, nunca se abre.";
+                case "Coloca el panel otra vez": return "Cerrado protege del polvo y guía el aire por el camino correcto.";
+                case "Conecta el cable a la corriente": return "Hasta el final: con todo cerrado y seguro, vuelve la energía.";
+                case "Enciende la PC para probar": return "Así compruebas que la reparación funcionó.";
+                case "Revisa el cable de corriente": return "Lo más simple primero: un cable flojo es la causa más común de «no enciende».";
+                case "Revisa el interruptor de la fuente": return "Si está en O, la fuente no entrega energía aunque el cable esté bien.";
+                case "Conecta el cable del panel frontal": return "Lleva la señal del botón a la placa; sin él no pasa nada al pulsarlo.";
+                case "Enciende la PC y mira el monitor": return "Para saber si la PC arranca o si solo falla la imagen.";
+                case "Revisa el cable de video": return "Con tarjeta de video dedicada, el monitor debe ir en su puerto.";
+                case "Pasa el cable a la tarjeta de video": return "El puerto de la placa queda apagado cuando hay tarjeta dedicada.";
+                case "Apaga y vuelve a encender": return "La PC detecta la conexión de video al arrancar.";
+                case "Enciende y cuenta los pitidos": return "La placa avisa con pitidos qué pieza falla (POST).";
+                case "Reasienta la RAM de la ranura 2": return "Un módulo flojo no hace contacto; al presionar hasta el clic se corrige.";
+                case "Reasienta la tarjeta de video": return "Una tarjeta mal asentada no da imagen y la placa pita.";
+                case "Enciende y observa la temperatura": return "La barra de temperatura muestra si el procesador se calienta de más.";
+                case "Conecta el ventilador del CPU": return "Sin energía en CPU_FAN el ventilador no gira y el procesador se sobrecalienta.";
+                case "Retira el disipador": return "Para cambiar la pasta hay que dejar el procesador al descubierto.";
+                case "Limpia la pasta vieja": return "La pasta seca ya no transmite el calor; se quita con alcohol y un paño sin pelusa.";
+                case "Pon una gota de pasta nueva": return "Una gota pequeña se reparte al apretar; demasiada estorba y enfría peor.";
+                case "Monta el disipador": return "Debe quedar firme y parejo sobre el procesador.";
+                case "Abre las pestañas de la ranura 4": return "Las pestañas sueltan y sujetan el módulo.";
+                case "Alinea la muesca del módulo": return "La muesca solo entra en un sentido; si no coincide, no se fuerza.";
+                case "Presiona hasta el clic": return "Se presiona parejo hasta oír el clic de las dos pestañas.";
+                case "Desliza el disco en la bahía": return "La bahía lo sostiene en su lugar.";
+                case "Atornilla el disco": return "Evita que vibre o se mueva.";
+                case "Conecta los cables SATA y de energía": return "Uno lleva los datos a la placa y el otro la energía de la fuente.";
+                default: return null;
+            }
+        }
 
         static TaskDef Clean(string text, PartId part, Func<PcSim, float> dust) =>
             T(text, "Toca la pieza, elige «Limpiar el polvo» y usa aire comprimido o la brocha antiestática.", part,
@@ -46,6 +90,27 @@ namespace Taller
             PartId.PowerCable, s => s.sim.wallPlugged && s.Did(ActionId.Unplug, PartId.PowerCable), (ActionId.Plug, PartId.PowerCable, 0));
 
         static readonly TaskDef[] Prep = { Unplug, Ground, OpenPanel };
+
+        static readonly TaskDef SwitchOnTask = T("Sube el interruptor de la fuente",
+            "Toca el interruptor rojo de la parte trasera (usa el botón «Atrás») y elige «Encender (I)».",
+            PartId.PsuSwitch, s => s.sim.psuSwitchOn, (ActionId.SwitchOn, PartId.PsuSwitch, 0));
+
+        static readonly TaskDef PlugTask = T("Conecta el cable a la corriente",
+            "Toca el cable de corriente (o la regleta) y elige «Conectar a la pared».",
+            PartId.PowerCable, s => s.sim.wallPlugged, (ActionId.Plug, PartId.PowerCable, 0));
+
+        static readonly TaskDef CloseTask = T("Cierra el panel lateral",
+            "Toca el panel que está sobre la mesa y elige «Colocar el panel».",
+            PartId.SidePanel, s => !s.sim.panelOpen, (ActionId.ClosePanel, PartId.SidePanel, 0));
+
+        /// <summary>Something the player undid that keeps the PC from powering on: shown instead of the final test step.</summary>
+        public static TaskDef Blocker(Session s)
+        {
+            if (!s.sim.psuSwitchOn) return SwitchOnTask;
+            if (!s.sim.wallPlugged) return PlugTask;
+            if (s.sim.panelOpen) return CloseTask;
+            return null;
+        }
 
         static TaskDef Finish() => T("Enciende la PC para probar",
             "Pulsa «Encender» abajo y lee el resultado.", PartId.PowerButton, s => s.won, (ActionId.PowerOn, PartId.PowerButton, 0));
