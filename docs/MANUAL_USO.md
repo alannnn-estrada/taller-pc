@@ -13,6 +13,8 @@
    - Las etiquetas de arriba (corriente, estática, panel, encendido) son botones.
    - La franja amarilla muestra la tarea actual; *Tareas* abre la lista completa con casillas tachadas al terminar.
    - Puedes **arrastrar**: el cable de corriente (para desconectarlo), la tapa lateral, la memoria RAM y el disco hacia su lugar. Para limpiar, frota con el dedo sobre el polvo.
+   - **Nombres sobre las piezas:** etiquetas flotantes (también en AR). El botón *Nombres* las quita o las pone; tocar una etiqueta selecciona la pieza.
+   - Cada pieza que tocas por primera vez se anota en **Mi libreta** (en el inicio y en la pausa), con su explicación y un consejo.
    - En el primer caso una mano te guía; se apaga en Ajustes (*Mano que te guía*).
    - El cliente comenta lo que pasa con globos de texto y reacciona al final.
    - Si te atoras: *Pista* (cuesta 5, 10 o 15 puntos), *Mostrar* (te lleva a la pieza) o *Hazlo por mí* (cuesta 10 puntos).
@@ -36,6 +38,8 @@ El botón del engrane (inicio o pausa) activa o apaga los efectos de sonido, la 
 
 ## Tu taller
 Cada estrella ganada llena el taller: planta (3), taza (6), lámpara (9), herramientas (12), cubo (15) y trofeo (21). Con 6, 12 y 18 estrellas se abren nuevos colores de pared. En *Mis resultados* aparece la lista. Si la PC ya funciona, el monitor muestra el fondo de pantalla de cada cliente. Hay objetos escondidos en el taller: no es obligatorio encontrarlos.
+
+Otras recompensas: patito (2), robot (5), disquete (8) y pingüino (11) llegan al escritorio, y cada cliente deja una figura a juego con su fondo. En Ajustes, *Fondo del monitor* permite elegir cuatro imágenes extra (4, 7, 10 y 13 estrellas).
 
 ## Resultados
 El botón de estrellas del inicio abre la pantalla de resultados: progreso, confianza antes y después, cómo juegas (casos sin ayuda, fallos de seguridad, tiempo), cada caso e insignias. Para evaluadores, al final están *Exportar datos* (CSV al portapapeles) y *Nuevo participante* (borra todo).

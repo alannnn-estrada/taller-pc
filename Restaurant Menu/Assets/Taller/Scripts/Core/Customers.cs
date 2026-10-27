@@ -11,7 +11,7 @@ namespace Taller
             new[]
             {
                 new[] { "Con calma, joven. No tengo prisa… bueno, un poquito." },
-                new[] { "¡Eso sí que sonó a oficio!", "Mi nieto dice que es magia; yo digo que es limpieza.", "Quedó como nueva, joven." },
+                new[] { "¡Eso sí que sonó a oficio!", "Mi nieto dice que es magia; yo digo que es limpieza.", "Así, paso a paso, joven." },
                 new[] { "¿Seguro que eso va ahí, joven?", "En mis tiempos eso no se hacía…", "Ay, ay, ay." },
                 new[] { "Sigue sonando como avión." },
                 new[] { "¡Silencio! Ahora hasta escucho mi radio." },

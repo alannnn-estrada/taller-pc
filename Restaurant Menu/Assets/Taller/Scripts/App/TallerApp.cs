@@ -109,6 +109,18 @@ namespace Taller
             }
             else if (key == "cube")
                 Toast?.Invoke(n % 2 == 1 ? "Un cubo con un corazón. Lleva un rato mirándote." : "El pastel es una mentira.", Tone.Info);
+            else
+            {
+                string[] lines = key switch
+                {
+                    "duck" => new[] { "Cuac. Explicarle el problema al patito ya resolvió la mitad.", "El patito no juzga tus cables." },
+                    "robot" => new[] { "Bip, bop. Ninguna de las tres leyes menciona limpiar el polvo.", "Se le acabó la cuerda… o eso dice." },
+                    "floppy" => new[] { "Un objeto con la forma del ícono de «guardar». Guardaba 1.44 MB.", "Alguien dijo que esto era «la nube»." },
+                    _ => new[] { "El pingüino jura que en su sistema esto ya funciona.", "Prefiere la terminal. No hables de ventanas." },
+                };
+                Toast?.Invoke(lines[(n - 1) % lines.Length], Tone.Info);
+                if (n % 5 == 0) { audio.Play("win"); Haptics.Success(); }
+            }
         }
 
         /// <summary>Seven quick taps on the title.</summary>
@@ -139,6 +151,17 @@ namespace Taller
         public void CycleTextSize()
         {
             PlayerPrefs.SetInt("taller.text", (PlayerPrefs.GetInt("taller.text", 0) + 1) % 3);
+        }
+
+        const string PrefLabels = "taller.labels";
+
+        /// <summary>Floating part names over the PC (also in AR); the player can hide them.</summary>
+        public bool LabelsOn => PlayerPrefs.GetInt(PrefLabels, 1) == 1;
+
+        public void SetLabels(bool on)
+        {
+            PlayerPrefs.SetInt(PrefLabels, on ? 1 : 0);
+            Changed?.Invoke();
         }
 
         public void ToggleColorBlind() => PlayerPrefs.SetInt("taller.cb", PlayerPrefs.GetInt("taller.cb", 0) == 1 ? 0 : 1);
@@ -310,6 +333,8 @@ namespace Taller
         {
             if (selected.HasValue && pc.parts.TryGetValue(selected.Value, out var old)) old.SetSelected(false);
             selected = part;
+            if (part.HasValue && screen == AppScreen.Play && Notebook.Mark(part.Value))
+                Toast?.Invoke("Nueva nota en tu libreta: " + PartInfo.NotebookName(part.Value), Tone.Info);
             Haptics.Tap(10);
             if (part.HasValue && pc.parts.TryGetValue(part.Value, out var p)) p.SetSelected(true);
             rig.Focus(part);
@@ -413,6 +438,9 @@ namespace Taller
             PlayerPrefs.DeleteKey(PrefHowTo);
             PlayerPrefs.DeleteKey(PrefGuide);
             PlayerPrefs.DeleteKey(PrefOrbited);
+            PlayerPrefs.DeleteKey(PrefLabels);
+            PlayerPrefs.DeleteKey("taller.wall");
+            Notebook.Reset();
             tutorialSeen = false;
             PlayerPrefs.Save();
             Changed?.Invoke();

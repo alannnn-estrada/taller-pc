@@ -336,6 +336,20 @@ namespace Taller.Tests
         }
 
         [Test]
+        public void EveryPartHasANotebookPage()
+        {
+            foreach (PartId part in System.Enum.GetValues(typeof(PartId)))
+                Assert.Contains(PartInfo.Canon(part), PartInfo.Pages, part.ToString());
+            foreach (var page in PartInfo.Pages)
+            {
+                Assert.IsNotEmpty(PartInfo.NotebookName(page));
+                Assert.IsNotEmpty(PartInfo.About(page));
+                Assert.IsNotEmpty(PartInfo.Tip(page), page.ToString());
+                Assert.IsNotEmpty(PartInfo.Short(page));
+            }
+        }
+
+        [Test]
         public void HelpIsCounted()
         {
             var s = Start(1);

@@ -198,11 +198,13 @@ namespace Taller
                 SwitchRow(card, "Vibración", Icons.Bulb, Haptics.Enabled, () => app.ToggleHaptics());
                 SwitchRow(card, "Ayuda «Cómo hacerlo»", Icons.Eye, app.HowTo, () => app.SetHowTo(!app.HowTo));
                 SwitchRow(card, "Mano que te guía", Icons.Hand, app.GuideOn, () => app.SetGuide(!app.GuideOn));
+                SwitchRow(card, "Nombres sobre las piezas", Icons.Menu, app.LabelsOn, () => app.SetLabels(!app.LabelsOn));
                 SwitchRow(card, "Modo daltónico", Icons.Shield, UiH.ColorBlind, () => app.ToggleColorBlind(), true);
                 string[] sizes = { "Normal", "Grande", "Muy grande" };
                 ChoiceRow(card, "TextSize", "Tamaño del texto", Icons.List, sizes[Mathf.Clamp(PlayerPrefs.GetInt("taller.text", 0), 0, 2)],
                     () => { app.CycleTextSize(); RebuildUi(ShowSettings); });
                 ChoiceRow(card, "Themes", "Colores del taller", Icons.Cube, "Elegir", () => { CloseModal(); ShowThemes(); });
+                ChoiceRow(card, "Walls", "Fondo del monitor", Icons.Eye, Wallpapers.Open(Wallpapers.Choice) && Wallpapers.Choice > 0 ? Wallpapers.Extras[Wallpapers.Choice - 1].name : "Del cliente", () => { CloseModal(); ShowWalls(); });
                 var close = Btn(card, "Close", "LISTO", 38, Accent, Chalk, 32, CloseModal, null, Face.Title);
                 Le(close.gameObject, -1, 112);
             });
@@ -338,6 +340,8 @@ namespace Taller
                 Le(resume.gameObject, -1, 120);
                 var restart = Btn(card, "Restart", "Reiniciar caso", 38, PanelHi, Ink, 32, () => { CloseModal(); app.Retry(); }, Icons.Refresh);
                 Le(restart.gameObject, -1, 110);
+                var notes = Btn(card, "Notebook", "Mi libreta", 36, PanelHi, Ink, 32, ShowNotebook, Icons.Book);
+                Le(notes.gameObject, -1, 110);
                 var settings = Btn(card, "Settings", "Ajustes", 36, PanelHi, Ink, 32, ShowSettings, Icons.Gear);
                 Le(settings.gameObject, -1, 110);
                 var quit = Btn(card, "Quit", "Salir al menú", 38, PanelHi, Red, 32, () => { CloseModal(); app.ShowLevels(); });

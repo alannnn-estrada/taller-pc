@@ -177,6 +177,12 @@ namespace Taller
             BadgeTile(grid, Icons.Bulb, "Rápido", Metrics.Records.Any(r => r.seconds < 180f));
             BadgeTile(grid, Icons.Star, "Maestro", solved == total);
 
+            var grid2 = Node("Badges2", badges);
+            Le(grid2.gameObject, -1, 200);
+            HGroup(grid2, 12, null, TextAnchor.MiddleCenter, true);
+            BadgeTile(grid2, Icons.Book, "Libreta", Notebook.Complete);
+            BadgeTile(grid2, Icons.Cube, "Taller lleno", stars >= Unlocks.Items[Unlocks.Items.Length - 1].stars);
+
             // the workshop fills up with stars
             var shop = StatCard("TU TALLER", 0.2f);
             foreach (var item in Unlocks.Items)

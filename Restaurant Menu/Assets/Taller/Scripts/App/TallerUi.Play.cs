@@ -38,6 +38,8 @@ namespace Taller
             sf.anchorMin = safe.anchorMin;
             sf.anchorMax = safe.anchorMax;
             sf.offsetMin = sf.offsetMax = Vector2.zero;
+            BuildLabels(s.rt);
+            sf.SetAsLastSibling();
 
             // top bar
             var menu = Btn(sf, "Menu", "", 40, Glass, Ink, 48, ShowPause, Icons.Menu);
@@ -159,7 +161,7 @@ namespace Taller
 
             // camera shortcuts: the back of the case is hard to reach by dragging
             var views = Node("Views", sf);
-            Place(views, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-10, 120), new Vector2(112, 230));
+            Place(views, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-10, 100), new Vector2(112, 312));
             VGroup(views, 10, null, TextAnchor.UpperRight);
             string[] viewNames = { "Cristal", "Frente", "Atrás" };
             for (int i = 0; i < 3; i++)
@@ -168,6 +170,9 @@ namespace Taller
                 var v = Btn(views, "View" + i, viewNames[i], 22, Panel, Ink, 20, () => app.ShowView(index));
                 Le(v.gameObject, 112, 68);
             }
+            var names = Btn(views, "Labels", "Nombres", 20, Panel, Ink, 20, () => { app.SetLabels(!app.LabelsOn); app.audio.Play("toggle"); });
+            Le(names.gameObject, 112, 68);
+            labelsButton = names.GetComponent<Image>();
 
             // the customer talks
             bubble = Box(sf, "CustomerBubble", Panel, UiKit.Rounded, 26);

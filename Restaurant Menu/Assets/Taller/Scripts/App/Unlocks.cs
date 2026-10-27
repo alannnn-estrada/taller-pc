@@ -20,9 +20,13 @@ namespace Taller
     {
         public static readonly UnlockItem[] Items =
         {
+            new UnlockItem { key = "duck", name = "Patito de hule", stars = 2 },
             new UnlockItem { key = "plant", name = "Planta", stars = 3 },
+            new UnlockItem { key = "robot", name = "Robot de cuerda", stars = 5 },
             new UnlockItem { key = "mug", name = "Taza de café", stars = 6 },
+            new UnlockItem { key = "floppy", name = "Disquete", stars = 8 },
             new UnlockItem { key = "lamp", name = "Lámpara", stars = 9 },
+            new UnlockItem { key = "penguin", name = "Pingüino", stars = 11 },
             new UnlockItem { key = "tools", name = "Herramientas", stars = 12 },
             new UnlockItem { key = "cube", name = "Cubo misterioso", stars = 15 },
             new UnlockItem { key = "trophy", name = "Trofeo del taller", stars = 21 },

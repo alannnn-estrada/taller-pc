@@ -9,6 +9,25 @@ namespace Taller
         const int W = 128, H = 72;
         static readonly Dictionary<int, Texture2D> Cache = new();
 
+        /// <summary>Extra pictures the player earns with stars and can choose instead of the customer's.</summary>
+        public static readonly UnlockItem[] Extras =
+        {
+            new UnlockItem { key = "rain", name = "Lluvia verde", stars = 4 },
+            new UnlockItem { key = "rebound", name = "Rebote", stars = 7 },
+            new UnlockItem { key = "relic", name = "Reliquia dorada", stars = 10 },
+            new UnlockItem { key = "maze", name = "Laberinto", stars = 13 },
+        };
+
+        /// <summary>0 = the customer's own picture.</summary>
+        public static int Choice => PlayerPrefs.GetInt("taller.wall", 0);
+
+        public static void Choose(int index) => PlayerPrefs.SetInt("taller.wall", index);
+
+        public static bool Open(int index) => index == 0 || Unlocks.TotalStars >= Extras[index - 1].stars;
+
+        /// <summary>The picture number to draw for a level, honouring the player's choice when it is unlocked.</summary>
+        public static int Active(int level) => Choice > 0 && Choice <= Extras.Length && Open(Choice) ? 100 + Choice : level;
+
         public static Texture2D For(int level)
         {
             if (Cache.TryGetValue(level, out var cached) && cached != null) return cached;
@@ -21,6 +40,10 @@ namespace Taller
                 case 4: Synthwave(px); break;
                 case 5: Invaders(px); break;
                 case 6: Timeline(px); break;
+                case 101: Rain(px); break;
+                case 102: Rebound(px); break;
+                case 103: Relic(px); break;
+                case 104: Maze(px); break;
                 default: Mountains(px); break;
             }
             var tex = new Texture2D(W, H, TextureFormat.RGBA32, false) { name = "Wallpaper" + level, filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
@@ -203,6 +226,65 @@ namespace Taller
             Tri(px, new Vector2(58, 40), new Vector2(74, 40), new Vector2(66, 56), C(0xF4F7FA));
             Rect(px, 0, 0, W - 1, 9, C(0x2F4858));
             Dot(px, 20, 62, 5, C(0x1E1B18)); Dot(px, 20, 62, 3, C(0x6FB1D6));
+        }
+
+        static void Rain(Color32[] px)
+        {
+            Fill(px, C(0x001A08), C(0x000A03));
+            var rnd = new System.Random(11);
+            for (int x = 2; x < W; x += 4)
+            {
+                int head = 10 + rnd.Next(H - 10), len = 12 + rnd.Next(28);
+                for (int i = 0; i < len; i++)
+                {
+                    int y = head + i;
+                    if (y >= H || rnd.Next(5) == 0) continue;
+                    float fade = 1f - i / (float)len;
+                    var c = i == len - 1 ? C(0xD9FFE0) : new Color32(0, (byte)(60 + 195 * fade), (byte)(20 * fade), 255);
+                    Rect(px, x, y, x + 1, y, c);
+                    if (rnd.Next(2) == 0) Rect(px, x + 2, y, x + 2, y, new Color32(0, (byte)(40 * fade), 0, 255));
+                }
+            }
+        }
+
+        static void Rebound(Color32[] px)
+        {
+            Fill(px, C(0x0B0D1A), C(0x0B0D1A));
+            for (int y = 2; y < H; y += 6) Rect(px, 63, y, 64, y + 2, C(0xF4F7FA));
+            Rect(px, 8, 22, 11, 46, C(0xF4F7FA));
+            Rect(px, 116, 30, 119, 54, C(0xF4F7FA));
+            Rect(px, 82, 44, 86, 48, C(0xF4F7FA));
+            for (int i = 1; i <= 4; i++) Rect(px, 82 - i * 4, 44 - i * 2, 86 - i * 4, 48 - i * 2, new Color32((byte)(244 / (i + 1)), (byte)(247 / (i + 1)), (byte)(250 / (i + 1)), 255));
+            Rect(px, 0, 0, W - 1, 1, C(0xF4F7FA));
+            Rect(px, 0, H - 2, W - 1, H - 1, C(0xF4F7FA));
+        }
+
+        static void Relic(Color32[] px)
+        {
+            Fill(px, C(0x0F2A3A), C(0x04101A));
+            for (int r = 34; r > 0; r -= 6) Dot(px, 64, 34, r, new Color32((byte)(15 + (34 - r) * 2), (byte)(42 + (34 - r) * 3), (byte)(58 + (34 - r) * 2), 255));
+            var gold = C(0xF2C14E);
+            Tri(px, new Vector2(64, 62), new Vector2(49, 37), new Vector2(79, 37), gold);
+            Tri(px, new Vector2(49, 37), new Vector2(34, 12), new Vector2(64, 12), gold);
+            Tri(px, new Vector2(79, 37), new Vector2(64, 12), new Vector2(94, 12), gold);
+        }
+
+        static void Maze(Color32[] px)
+        {
+            Fill(px, C(0x00001A), C(0x00001A));
+            var wall = C(0x2A3BD8);
+            Rect(px, 4, 4, W - 5, 6, wall); Rect(px, 4, H - 7, W - 5, H - 5, wall);
+            Rect(px, 4, 4, 6, H - 5, wall); Rect(px, W - 7, 4, W - 5, H - 5, wall);
+            Rect(px, 20, 18, 50, 20, wall); Rect(px, 78, 18, 108, 20, wall);
+            Rect(px, 20, 50, 50, 52, wall); Rect(px, 78, 50, 108, 52, wall);
+            Rect(px, 62, 24, 64, 48, wall);
+            for (int x = 12; x < W - 10; x += 8) { Dot(px, x, 12, 1, C(0xF4D8A8)); Dot(px, x, H - 13, 1, C(0xF4D8A8)); }
+            Dot(px, 36, 36, 8, C(0xFFE24D));
+            Tri(px, new Vector2(36, 36), new Vector2(46, 42), new Vector2(46, 30), C(0x00001A));
+            Oval(px, 92, 36, 8, 8, C(0xFF4D4D));
+            Rect(px, 84, 26, 100, 36, C(0xFF4D4D));
+            Rect(px, 87, 38, 90, 42, C(0xFFFFFF)); Rect(px, 95, 38, 98, 42, C(0xFFFFFF));
+            Rect(px, 89, 39, 90, 41, C(0x2A3BD8)); Rect(px, 97, 39, 98, 41, C(0x2A3BD8));
         }
     }
 }

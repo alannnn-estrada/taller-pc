@@ -130,6 +130,7 @@ namespace Taller
             if (UnityEngine.Screen.safeArea != lastSafe) ApplySafeArea();
             UpdatePlay();
             UpdateGuide();
+            UpdateLabels();
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) OnBack();
         }
 
@@ -337,8 +338,13 @@ namespace Taller
             }, Icons.Play, Face.Title);
             Outlined(play.GetComponentInChildren<Text>(), Navy, 4f);
             Le(play.gameObject, -1, 170);
-            var how = Btn(foot, "How", "Cómo se juega", 40, Panel, Ink, 36, () => ShowTutorial(), null, Face.BodyBold);
-            Le(how.gameObject, -1, 120);
+            var helpRow = Node("HelpRow", foot);
+            Le(helpRow.gameObject, -1, 120);
+            HGroup(helpRow, 18, null, TextAnchor.MiddleCenter, true);
+            var how = Btn(helpRow, "How", "Cómo se juega", 36, Panel, Ink, 36, () => ShowTutorial(), null, Face.BodyBold);
+            Le(how.gameObject, -1, -1, 1.25f);
+            var book = Btn(helpRow, "Notebook", "Libreta", 36, Panel, Ink, 36, ShowNotebook, Icons.Book, Face.BodyBold);
+            Le(book.gameObject, -1, -1, 1);
 
             var row = Node("Row", foot);
             Le(row.gameObject, -1, 116);

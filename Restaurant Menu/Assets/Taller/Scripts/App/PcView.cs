@@ -471,6 +471,72 @@ namespace Taller
             if (Unlocks.Has("tools")) ModelKit.Place("tools", d, new Vector3(0.62f, 0.006f, 0.3f), Quaternion.Euler(-90, 0, 0), new Vector3(0.34f, 0.012f, 0.22f));
             ModelKit.Place("keyboard", d, new Vector3(-0.78f, 0.012f, 0.0f), Quaternion.Euler(-90, 0, 0), new Vector3(0.44f, 0.024f, 0.15f), "keyboard", true);
             BuildFigurine(d, new Vector3(0.4f, 0f, 0.08f));
+            BuildToys(d);
+        }
+
+        /// <summary>Small keepsakes earned with stars; each one hides a line of text for whoever taps it.</summary>
+        void BuildToys(Transform d)
+        {
+            Material M(int hex, float metal = 0f, float smooth = 0.4f) => Gen.Mat(Gen.Hex(hex), metal, smooth);
+            if (Unlocks.Has("duck"))
+            {
+                var duck = new GameObject("Duck").transform;
+                duck.SetParent(d, false);
+                duck.localPosition = new Vector3(-0.62f, 0f, 0.22f);
+                duck.localRotation = Quaternion.Euler(0, 25f, 0);
+                var yellow = M(0xFFD23D, 0f, 0.7f);
+                Gen.Ball(duck, "Body", new Vector3(0, 0.03f, 0), 0.06f, yellow).localScale = new Vector3(0.07f, 0.05f, 0.05f);
+                Gen.Ball(duck, "Head", new Vector3(0.022f, 0.065f, 0), 0.035f, yellow);
+                Gen.Box(duck, "Beak", new Vector3(0.042f, 0.062f, 0), new Vector3(0.018f, 0.007f, 0.016f), M(0xF26B1D));
+                Gen.Box(duck, "Eye", new Vector3(0.032f, 0.072f, 0.014f), Vector3.one * 0.005f, black);
+                Gen.Box(duck, "Tail", new Vector3(-0.034f, 0.045f, 0), new Vector3(0.014f, 0.016f, 0.02f), yellow, Quaternion.Euler(0, 0, 30));
+                Egg(duck, "duck", new Vector3(0.1f, 0.09f, 0.07f));
+            }
+            if (Unlocks.Has("robot"))
+            {
+                var robot = new GameObject("Robot").transform;
+                robot.SetParent(d, false);
+                robot.localPosition = new Vector3(0.24f, 0f, 0.32f);
+                robot.localRotation = Quaternion.Euler(0, -20f, 0);
+                var tin = M(0xB9C1C9, 0.9f, 0.6f);
+                Gen.Box(robot, "Body", new Vector3(0, 0.045f, 0), new Vector3(0.05f, 0.05f, 0.035f), tin);
+                Gen.Box(robot, "Head", new Vector3(0, 0.088f, 0), new Vector3(0.04f, 0.032f, 0.032f), tin);
+                Gen.Box(robot, "EyeL", new Vector3(-0.01f, 0.09f, 0.017f), new Vector3(0.01f, 0.008f, 0.004f), M(0xF26B1D, 0f, 0.5f));
+                Gen.Box(robot, "EyeR", new Vector3(0.01f, 0.09f, 0.017f), new Vector3(0.01f, 0.008f, 0.004f), M(0xF26B1D, 0f, 0.5f));
+                Gen.Cyl(robot, "Antenna", new Vector3(0, 0.113f, 0), 0.004f, 0.02f, tin);
+                Gen.Ball(robot, "Tip", new Vector3(0, 0.125f, 0), 0.008f, M(0xD6403A));
+                foreach (var s in new[] { -1f, 1f })
+                {
+                    Gen.Box(robot, "Arm", new Vector3(s * 0.033f, 0.045f, 0), new Vector3(0.01f, 0.04f, 0.012f), tin);
+                    Gen.Box(robot, "Leg", new Vector3(s * 0.014f, 0.012f, 0), new Vector3(0.014f, 0.024f, 0.016f), tin);
+                }
+                Gen.Cyl(robot, "Key", new Vector3(0, 0.05f, -0.03f), 0.02f, 0.004f, M(0xC9A24A, 1f, 0.7f), Quaternion.Euler(90, 0, 0));
+                Egg(robot, "robot", new Vector3(0.08f, 0.14f, 0.06f));
+            }
+            if (Unlocks.Has("floppy"))
+            {
+                var floppy = Gen.Box(d, "Floppy", new Vector3(-0.18f, 0.004f, 0.3f), new Vector3(0.09f, 0.008f, 0.09f), M(0x2B4C9B), Quaternion.Euler(0, 15f, 0));
+                Gen.Box(floppy, "Shutter", new Vector3(0.1f, 0.6f, 0f), new Vector3(0.5f, 0.6f, 1f), M(0xB9C1C9, 1f, 0.6f));
+                Gen.Box(floppy, "Label", new Vector3(0f, -0.65f, 0f), new Vector3(0.65f, 0.35f, 1f), M(0xF4EBD8));
+                Egg(floppy, "floppy", new Vector3(1f, 4f, 1f));
+            }
+            if (Unlocks.Has("penguin"))
+            {
+                var tux = new GameObject("Penguin").transform;
+                tux.SetParent(d, false);
+                tux.localPosition = new Vector3(0.62f, 0f, -0.05f);
+                tux.localRotation = Quaternion.Euler(0, -30f, 0);
+                Gen.Ball(tux, "Body", new Vector3(0, 0.045f, 0), 0.07f, M(0x23272E)).localScale = new Vector3(0.06f, 0.09f, 0.055f);
+                Gen.Ball(tux, "Belly", new Vector3(0, 0.04f, 0.013f), 0.05f, M(0xF4EBD8)).localScale = new Vector3(0.04f, 0.065f, 0.03f);
+                Gen.Ball(tux, "Head", new Vector3(0, 0.1f, 0), 0.04f, M(0x23272E));
+                Gen.Box(tux, "Beak", new Vector3(0, 0.097f, 0.02f), new Vector3(0.016f, 0.008f, 0.014f), M(0xF2A51D));
+                foreach (var s in new[] { -1f, 1f })
+                {
+                    Gen.Box(tux, "Eye", new Vector3(s * 0.01f, 0.108f, 0.017f), Vector3.one * 0.006f, M(0xFFFFFF));
+                    Gen.Box(tux, "Foot", new Vector3(s * 0.014f, 0.004f, 0.012f), new Vector3(0.018f, 0.008f, 0.03f), M(0xF2A51D));
+                }
+                Egg(tux, "penguin", new Vector3(0.08f, 0.13f, 0.07f));
+            }
         }
 
         /// <summary>A small keepsake on the desk that matches the customer's wallpaper (cat, flowers, rocket, sunset, invader, hourglass, mountain).</summary>
@@ -888,7 +954,7 @@ namespace Taller
             var screen = Gen.Box(t, "Screen", new Vector3(0, 0.3f, 0.0125f), new Vector3(0.54f, 0.30f, 0.0008f), Gen.Mat(Color.white, 0f, 0.7f, 1f));
             Gen.NoHighlight(screen);
             screenRenderer = screen.GetComponent<Renderer>();
-            var picture = Wallpapers.For(wallpaper);
+            var picture = Wallpapers.For(Wallpapers.Active(wallpaper));
             var pictureMat = Gen.Mat(Color.white, 0f, 0.4f, 0f, picture);
             pictureMat.SetTexture("_EmissionMap", picture);
             pictureMat.SetColor("_EmissionColor", Color.white * 1.1f);
@@ -902,6 +968,25 @@ namespace Taller
         }
 
         // ---- effects ----
+
+        /// <summary>Where a floating name tag for the part should point, or false when the part cannot be seen from the camera's side now.</summary>
+        public bool LabelPoint(PartId id, Vector3 cameraWorld, out Vector3 world)
+        {
+            world = default;
+            if (sim == null || id == PartId.Chassis || !anchors.ContainsKey(id)) return false;
+            if (PartInfo.NeedsOpenPanel(id) && !sim.panelOpen) return false;
+            var cam = root.InverseTransformPoint(cameraWorld);
+            bool visible = id switch
+            {
+                PartId.PowerButton or PartId.FanFront => cam.x > 0.05f,
+                PartId.PsuSwitch or PartId.PowerCable or PartId.VideoCable or PartId.FanRear => cam.x < -0.05f,
+                PartId.Monitor => true,
+                _ => cam.z > -0.05f,
+            };
+            if (!visible) return false;
+            world = id == PartId.SidePanel ? panel.position : root.TransformPoint(anchors[id]);
+            return true;
+        }
 
         public Vector3 WorldAnchor(PartId id) => root.TransformPoint(AnchorOf(id));
 
