@@ -13,27 +13,30 @@ namespace Taller
             {
                 card.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(44, 44, 40, 40);
                 Txt(card, "MI LIBRETA", 60, Ink, TextAnchor.MiddleCenter, Face.Title);
-                Txt(card, Notebook.Count + " de " + PartInfo.Pages.Length + " piezas anotadas. Toca una pieza en un caso para descubrirla.", 28, Muted, TextAnchor.MiddleCenter);
+                Txt(card, Notebook.Count + " de " + PartInfo.Pages.Length + " piezas anotadas.", 28, Muted, TextAnchor.MiddleCenter);
+                int known = Notebook.Count, missing = PartInfo.Pages.Length - known;
                 var scroll = ScrollList(card, "NotebookList", out var list, 14, new RectOffset(0, 0, 6, 10));
-                Le(scroll.gameObject, -1, 1000);
+                Le(scroll.gameObject, -1, Mathf.Clamp(known * 310 + 170, 260, 1000));
                 foreach (var page in PartInfo.Pages)
                 {
-                    bool known = Notebook.Has(page);
-                    var entry = Box(list, "Page_" + page, known ? PanelHi : Line, UiKit.Rounded, 24);
+                    if (!Notebook.Has(page)) continue;
+                    var entry = Box(list, "Page_" + page, PanelHi, UiKit.Rounded, 24);
                     Sticker(entry.GetComponent<Image>(), 3.5f, 0f);
                     VGroup(entry, 6, new RectOffset(26, 26, 18, 20), TextAnchor.UpperLeft);
-                    if (!known)
-                    {
-                        var row = Node("Locked", entry);
-                        HGroup(row, 16, null, TextAnchor.MiddleLeft, false, false);
-                        Icon(row, Icons.Lock, Muted, 40);
-                        Txt(row, "???", 36, Muted, TextAnchor.MiddleLeft, Face.BodyBold);
-                        continue;
-                    }
                     Txt(entry, PartInfo.NotebookName(page), 38, Ink, TextAnchor.MiddleLeft, Face.BodyBold);
                     Txt(entry, PartInfo.About(page), 30, Ink, TextAnchor.UpperLeft);
                     Txt(entry, "CONSEJO", 18, Accent, TextAnchor.MiddleLeft, Face.Mono);
                     Txt(entry, PartInfo.Tip(page), 28, Muted, TextAnchor.UpperLeft);
+                }
+                if (missing > 0)
+                {
+                    var rest = Box(list, "Missing", Line, UiKit.Rounded, 24);
+                    VGroup(rest, 10, new RectOffset(26, 26, 22, 22), TextAnchor.MiddleCenter);
+                    var lockRow = Node("Lock", rest);
+                    HGroup(lockRow, 14, null, TextAnchor.MiddleCenter, false, false);
+                    Icon(lockRow, Icons.Lock, Muted, 44);
+                    Txt(lockRow, missing == 1 ? "Falta 1 pieza" : "Faltan " + missing + " piezas", 36, Muted, TextAnchor.MiddleCenter, Face.BodyBold);
+                    Txt(rest, known == 0 ? "Empieza un caso y toca las piezas de la PC: cada una se anota aquí con su explicación." : "Sigue tocando piezas en los casos para completar la libreta.", 28, Muted, TextAnchor.MiddleCenter);
                 }
                 var close = Btn(card, "Close", "Cerrar", 36, Accent, Chalk, 32, CloseModal, null, Face.Title);
                 Le(close.gameObject, -1, 104);
