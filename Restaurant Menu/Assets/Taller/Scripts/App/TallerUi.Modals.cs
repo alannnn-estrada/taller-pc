@@ -165,9 +165,17 @@ namespace Taller
                 int current = session.CurrentTask;
                 Txt(card, "CASO " + level.number + " · " + session.TasksDone + " DE " + session.Tasks.Length + " TAREAS", 24, Accent, TextAnchor.MiddleLeft, Face.Mono);
                 Txt(card, "Tareas", 60, Ink, TextAnchor.MiddleLeft, Face.Title);
+                var barTrack = Box(card, "Progress", Line, UiKit.Rounded, 12);
+                Sticker(barTrack.GetComponent<Image>(), 3f, 0f);
+                Le(barTrack.gameObject, -1, 24);
+                var barFill = Box(barTrack, "Fill", Green, UiKit.Rounded, 12);
+                barFill.anchorMin = Vector2.zero;
+                barFill.anchorMax = new Vector2(Mathf.Max(0.04f, session.TasksDone / (float)session.Tasks.Length), 1f);
+                barFill.offsetMin = barFill.offsetMax = Vector2.zero;
 
-                var scroll = ScrollList(card, "TaskList", out var list, 14, new RectOffset(0, 0, 4, 10));
-                Le(scroll.gameObject, -1, 960);
+                var scroll = ScrollList(card, "TaskList", out var list, 12, new RectOffset(6, 6, 6, 10));
+                Le(scroll.gameObject, -1, 900);
+                RectTransform currentRow = null;
                 for (int i = 0; i < session.Tasks.Length; i++)
                 {
                     var task = session.Tasks[i];
@@ -175,7 +183,8 @@ namespace Taller
                     bool isCurrent = i == current;
                     var row = Box(list, "Task" + (i + 1), isCurrent ? Amber : done ? PanelHi : Panel, UiKit.Rounded, 26);
                     Sticker(row.GetComponent<Image>(), isCurrent ? 5f : 3.5f, isCurrent ? 8f : 0f);
-                    VGroup(row, 10, new RectOffset(26, 26, 20, 22));
+                    VGroup(row, 10, isCurrent ? new RectOffset(26, 26, 20, 22) : new RectOffset(24, 24, 12, 14));
+                    if (isCurrent) currentRow = row;
 
                     var line = Node("Line", row);
                     HGroup(line, 20, null, TextAnchor.MiddleLeft);
@@ -183,7 +192,7 @@ namespace Taller
                     Sticker(box.GetComponent<Image>(), 3.5f, 0f);
                     Le(box.gameObject, 56, 56);
                     if (done) { var mark = Icon(box, Icons.Check, Chalk, 44); mark.rectTransform.sizeDelta = new Vector2(44, 44); }
-                    var label = Txt(line, task.text, 36, done ? Muted : Ink, TextAnchor.MiddleLeft, isCurrent ? Face.BodyBold : Face.Body);
+                    var label = Txt(line, task.text, isCurrent ? 38 : 31, done ? Muted : Ink, TextAnchor.MiddleLeft, isCurrent ? Face.BodyBold : Face.Body);
                     Le(label.gameObject, -1, -1, 1);
                     Txt(line, (i + 1).ToString(), 26, Muted, TextAnchor.MiddleRight, Face.Mono);
 
@@ -197,11 +206,21 @@ namespace Taller
                     var help = Btn(buttons, "DoIt", "Hazlo por mí  −" + Session.HelpCost, 32, Panel, Ink, 28, () => { app.AutoStep(); if (app.screen == AppScreen.Play) ShowTasks(); });
                     Le(help.gameObject, -1, -1, 1.3f);
                 }
+                if (currentRow != null) StartCoroutine(ScrollToRow(scroll, list, currentRow));
                 if (current < 0) Txt(card, "¡Todo listo! Ya puedes probar la PC.", 34, Green, TextAnchor.MiddleLeft, Face.BodyBold);
 
                 var close = Btn(card, "Close", "Cerrar", 38, Accent, Chalk, 32, CloseModal, null, Face.Title);
                 Le(close.gameObject, -1, 112);
             });
+        }
+
+        IEnumerator ScrollToRow(RectTransform viewport, RectTransform content, RectTransform row)
+        {
+            yield return null;
+            yield return null;
+            if (row == null || content == null) yield break;
+            float max = Mathf.Max(0f, content.rect.height - viewport.rect.height);
+            content.anchoredPosition = new Vector2(0f, Mathf.Clamp(-row.anchoredPosition.y - 30f, 0f, max));
         }
 
         // ---- cleaning tool chooser ----

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 using static Taller.UiH;
@@ -87,6 +88,20 @@ namespace Taller
         {
             if (UnityEngine.Screen.safeArea != lastSafe) ApplySafeArea();
             UpdatePlay();
+            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) OnBack();
+        }
+
+        /// <summary>Android's back button (reported as Escape): close what is on top, then go one screen back.</summary>
+        void OnBack()
+        {
+            if (modalRoot != null && modalRoot.gameObject.activeSelf && modalGroup.blocksRaycasts) { CloseModal(); return; }
+            switch (app.screen)
+            {
+                case AppScreen.Play: ShowPause(); break;
+                case AppScreen.Intro: app.ShowLevels(); break;
+                case AppScreen.Levels: app.ShowHome(); break;
+                case AppScreen.Result: app.ShowLevels(); break;
+            }
         }
 
         // ---- screen switching ----
@@ -225,10 +240,17 @@ namespace Taller
         void BuildHome()
         {
             var s = NewScreen(AppScreen.Home, canvasRt);
-            var scrim = Box(s.rt, "Scrim", Color.white, Gradient());
-            scrim.GetComponent<Image>().type = Image.Type.Simple;
-            scrim.GetComponent<Image>().raycastTarget = false;
+            var scrim = Node("Scrim", s.rt);
             Stretch(scrim);
+            const int bands = 24;
+            for (int i = 0; i < bands; i++)
+            {
+                float t = i / (bands - 1f);
+                var band = Box(scrim, "Band", new Color(Wall.r * 0.55f, Wall.g * 0.55f, Wall.b * 0.55f, Mathf.Lerp(0.92f, 0f, Mathf.Pow(t, 0.7f))));
+                band.anchorMin = new Vector2(0, 1f - (i + 1f) / bands);
+                band.anchorMax = new Vector2(1, 1f - i / (float)bands);
+                band.offsetMin = band.offsetMax = Vector2.zero;
+            }
 
             var sf = Node("Safe", s.rt);
             sf.anchorMin = safe.anchorMin;

@@ -33,6 +33,7 @@ namespace Taller
 
         void Start()
         {
+            Screen.sleepTimeout = SleepTimeout.NeverSleep;
             tutorialSeen = PlayerPrefs.GetInt(PrefTutorial, 0) == 1;
             audio.enabledSounds = PlayerPrefs.GetInt(PrefSound, 1) == 1;
             rig.StateChanged += () => Changed?.Invoke();

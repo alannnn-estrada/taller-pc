@@ -10,6 +10,8 @@ namespace Taller
     public partial class TallerUi
     {
         // HUD pieces
+        RectTransform taskStrip, taskFill;
+        Text taskLabel, taskText, taskBadge;
         Text levelTag, levelTitle, scoreText, powerLabel, tempText, arText, hintCostText, goalsLabel;
         Image arIcon, powerIcon, tempFill;
         RectTransform chipsRow, tempBar, sheet, sheetContent, dock, arBanner, scorePill;
@@ -57,9 +59,43 @@ namespace Taller
             Place(chipsRow, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -132), new Vector2(1040, 64));
             HGroup(chipsRow, 10, null, TextAnchor.MiddleCenter);
 
+            taskStrip = Box(sf, "TaskStrip", Panel, UiKit.Rounded, 28);
+            Sticker(taskStrip.GetComponent<Image>(), 4f, 6f);
+            Place(taskStrip, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -210), new Vector2(1040, 100));
+            taskStrip.GetComponent<Image>().raycastTarget = true;
+            var stripButton = taskStrip.gameObject.AddComponent<Button>();
+            stripButton.targetGraphic = taskStrip.GetComponent<Image>();
+            stripButton.transition = Selectable.Transition.None;
+            stripButton.onClick.AddListener(ShowTasks);
+            HGroup(taskStrip, 18, new RectOffset(18, 14, 8, 14), TextAnchor.MiddleLeft);
+            var taskBadgeBox = Box(taskStrip, "Badge", Accent, UiKit.Rounded, 18);
+            Sticker(taskBadgeBox.GetComponent<Image>(), 3.5f, 0f);
+            Le(taskBadgeBox.gameObject, 112, 72);
+            taskBadge = Txt(taskBadgeBox, "1/9", 30, Chalk, TextAnchor.MiddleCenter, Face.Mono);
+            Stretch(taskBadge.rectTransform);
+            var taskCol = Node("Col", taskStrip);
+            Le(taskCol.gameObject, -1, -1, 1);
+            VGroup(taskCol, 0, null, TextAnchor.MiddleLeft);
+            taskLabel = Txt(taskCol, "SIGUIENTE TAREA", 17, Accent, TextAnchor.MiddleLeft, Face.Mono);
+            taskText = Txt(taskCol, "", 30, Ink, TextAnchor.MiddleLeft, Face.BodyBold);
+            taskText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            taskText.resizeTextForBestFit = true;
+            taskText.resizeTextMinSize = 20;
+            taskText.resizeTextMaxSize = 38;
+            Le(taskText.gameObject, -1, 46);
+            var go = Btn(taskStrip, "StripShow", "", 30, Accent, Chalk, 18, () => app.ShowCurrentTask(), Icons.Play);
+            Le(go.gameObject, 96, 72);
+            var taskTrack = Box(taskStrip, "Progress", Line, UiKit.Rounded, 5);
+            taskTrack.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            Fill(taskTrack, new Vector2(0, 0), new Vector2(1, 0), new Vector2(150, 8), new Vector2(-126, 16));
+            taskFill = Box(taskTrack, "Fill", Green, UiKit.Rounded, 5);
+            taskFill.anchorMin = Vector2.zero;
+            taskFill.anchorMax = new Vector2(0.1f, 1f);
+            taskFill.offsetMin = taskFill.offsetMax = Vector2.zero;
+
             tempBar = Box(sf, "Temp", Glass, UiKit.Rounded, 28);
             Sticker(tempBar.GetComponent<Image>(), 4f, 6f);
-            Place(tempBar, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -208), new Vector2(720, 60));
+            Place(tempBar, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -322), new Vector2(720, 60));
             Txt(tempBar, "CPU", 24, Muted, TextAnchor.MiddleLeft, Face.Mono).rectTransform.offsetMin = new Vector2(24, 0);
             Fill((RectTransform)tempBar.GetChild(0), Vector2.zero, Vector2.one, new Vector2(24, 0), new Vector2(-24, 0));
             var track = Box(tempBar, "Track", Line, UiKit.Rounded, 10);
@@ -127,7 +163,7 @@ namespace Taller
         {
             toast = Box(safe, "Toast", Glass, UiKit.Rounded, 30);
             Sticker(toast.GetComponent<Image>(), 5f, 8f);
-            Place(toast, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -310), new Vector2(940, 0));
+            Place(toast, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -400), new Vector2(940, 0));
             toast.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             VGroup(toast, 0, new RectOffset(54, 36, 26, 28), TextAnchor.MiddleLeft);
             toastGroup = toast.gameObject.AddComponent<CanvasGroup>();
@@ -145,7 +181,7 @@ namespace Taller
 
             bootCard = Box(safe, "BootCard", Glass, UiKit.Rounded, 34);
             Sticker(bootCard.GetComponent<Image>(), 5f, 10f);
-            Place(bootCard, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -310), new Vector2(940, 0));
+            Place(bootCard, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -400), new Vector2(940, 0));
             bootCard.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             bootGroup = bootCard.gameObject.AddComponent<CanvasGroup>();
             bootGroup.alpha = 0f;
@@ -191,6 +227,12 @@ namespace Taller
 
             BuildChips(sim);
             goalsLabel.text = "Tareas " + session.TasksDone + "/" + session.Tasks.Length;
+            var current = app.CurrentTaskDef;
+            int doneCount = session.TasksDone;
+            taskBadge.text = Mathf.Min(doneCount + 1, session.Tasks.Length) + "/" + session.Tasks.Length;
+            taskLabel.text = current == null ? "TODO LISTO" : "SIGUIENTE TAREA";
+            taskText.text = current == null ? "Pulsa Encender y prueba la PC" : current.text;
+            taskFill.anchorMax = new Vector2(Mathf.Max(0.03f, doneCount / (float)session.Tasks.Length), 1f);
             tempBar.gameObject.SetActive(sim.running);
             powerLabel.text = sim.running ? "APAGAR" : "ENCENDER";
             powerIcon.color = Chalk;
@@ -259,16 +301,8 @@ namespace Taller
                     Txt(col, "¡Todas las tareas listas!", 40, Green, TextAnchor.MiddleLeft, Face.Title);
                     return;
                 }
-                int index = session.CurrentTask + 1;
-                Txt(col, "TAREA " + index + " DE " + session.Tasks.Length, 22, Accent, TextAnchor.MiddleLeft, Face.Mono);
-                Txt(col, task.text, 40, Ink, TextAnchor.MiddleLeft, Face.Title);
-                var buttons = Node("Buttons", col);
-                Le(buttons.gameObject, -1, 96);
-                HGroup(buttons, 14, null, TextAnchor.MiddleCenter, true);
-                var show = Btn(buttons, "Show", "Mostrar", 34, Accent, Chalk, 28, () => app.ShowCurrentTask(), Icons.Eye, Face.Title);
-                Le(show.gameObject, -1, -1, 1);
-                var all = Btn(buttons, "AllTasks", "Ver todas", 34, PanelHi, Ink, 28, ShowTasks, Icons.List);
-                Le(all.gameObject, -1, -1, 1);
+                Txt(col, "CÓMO HACERLO", 20, Accent, TextAnchor.MiddleLeft, Face.Mono);
+                Txt(col, task.how, 34, Ink, TextAnchor.UpperLeft);
                 return;
             }
 
@@ -395,7 +429,7 @@ namespace Taller
         {
             bootCard.gameObject.SetActive(false);
             toastGroup.alpha = 0f;
-            StartCoroutine(UiAnim.Slide(toast, new Vector2(0, -250), new Vector2(0, -310), 0.3f));
+            StartCoroutine(UiAnim.Slide(toast, new Vector2(0, -340), new Vector2(0, -400), 0.3f));
             yield return UiAnim.Fade(toastGroup, 1f, 0.2f);
             yield return new WaitForSecondsRealtime(hold);
             yield return UiAnim.Fade(toastGroup, 0f, 0.35f);

@@ -17,7 +17,7 @@ namespace Taller
         public Camera viewCamera;
         public bool hotspotsOn = true;
         public PartId? guide;
-        GameObject deskGroup;
+        GameObject deskGroup, wallGroup;
 
         // ---- rigs ----
 
@@ -376,24 +376,27 @@ namespace Taller
         void BuildDecor()
         {
             var d = deskGroup.transform;
+            var wg = new GameObject("WallGroup").transform;
+            wg.SetParent(d, false);
+            wallGroup = wg.gameObject;
             // Workshop wall with a pegboard, a shelf and some props.
             var wallMat = Gen.Mat(Color.white, 0f, 0.15f, 0f, PegTexture());
-            var wall = Gen.Box(d, "Wall", new Vector3(-0.25f, 0.62f, -0.6f), new Vector3(3.2f, 1.25f, 0.03f), wallMat);
+            var wall = Gen.Box(wg, "Wall", new Vector3(-0.25f, 0.62f, -0.6f), new Vector3(3.2f, 1.25f, 0.03f), wallMat);
             wall.GetComponent<Renderer>().material.mainTextureScale = new Vector2(24f, 9f);
-            Gen.Box(d, "Baseboard", new Vector3(-0.25f, 0.025f, -0.578f), new Vector3(3.2f, 0.05f, 0.014f), Gen.Mat(Gen.Hex(0xe8dcc0), 0f, 0.3f));
-            var shelf = Gen.Box(d, "Shelf", new Vector3(0.45f, 0.62f, -0.5f), new Vector3(0.6f, 0.02f, 0.16f), wood);
+            Gen.Box(wg, "Baseboard", new Vector3(-0.25f, 0.025f, -0.578f), new Vector3(3.2f, 0.05f, 0.014f), Gen.Mat(Gen.Hex(0xe8dcc0), 0f, 0.3f));
+            var shelf = Gen.Box(wg, "Shelf", new Vector3(0.45f, 0.62f, -0.5f), new Vector3(0.6f, 0.02f, 0.16f), wood);
             Gen.Box(shelf, "BracketL", new Vector3(-0.4f, -1.9f, 0f), new Vector3(0.03f, 1.8f, 0.5f), darkMetal);
             Gen.Box(shelf, "BracketR", new Vector3(0.4f, -1.9f, 0f), new Vector3(0.03f, 1.8f, 0.5f), darkMetal);
             var can = new[] { Gen.Hex(0xF26B1D), Gen.Hex(0xFFC23D), Gen.Hex(0x3FA66A) };
-            for (int i = 0; i < 3; i++) Gen.Cyl(d, "Can" + i, new Vector3(0.28f + i * 0.09f, 0.71f, -0.5f), 0.07f, 0.1f, Gen.Mat(can[i], 0.1f, 0.4f));
-            Gen.Box(d, "Crate", new Vector3(0.62f, 0.66f, -0.5f), new Vector3(0.1f, 0.08f, 0.12f), Gen.Mat(Gen.Hex(0xcfa56a), 0f, 0.25f));
+            for (int i = 0; i < 3; i++) Gen.Cyl(wg, "Can" + i, new Vector3(0.28f + i * 0.09f, 0.71f, -0.5f), 0.07f, 0.1f, Gen.Mat(can[i], 0.1f, 0.4f));
+            Gen.Box(wg, "Crate", new Vector3(0.62f, 0.66f, -0.5f), new Vector3(0.1f, 0.08f, 0.12f), Gen.Mat(Gen.Hex(0xcfa56a), 0f, 0.25f));
             // Hanging wrenches on the pegboard.
             var steelMat = Gen.Mat(Gen.Hex(0xb9c1c9), 1f, 0.6f);
             for (int i = 0; i < 4; i++)
             {
                 float x = -0.85f + i * 0.17f;
-                Gen.Box(d, "Wrench" + i, new Vector3(x, 0.78f - i * 0.01f, -0.58f), new Vector3(0.025f, 0.22f - i * 0.02f, 0.012f), steelMat);
-                Gen.Cyl(d, "WrenchHead" + i, new Vector3(x, 0.89f - i * 0.02f, -0.58f), 0.06f, 0.012f, steelMat, Quaternion.Euler(90, 0, 0));
+                Gen.Box(wg, "Wrench" + i, new Vector3(x, 0.78f - i * 0.01f, -0.58f), new Vector3(0.025f, 0.22f - i * 0.02f, 0.012f), steelMat);
+                Gen.Cyl(wg, "WrenchHead" + i, new Vector3(x, 0.89f - i * 0.02f, -0.58f), 0.06f, 0.012f, steelMat, Quaternion.Euler(90, 0, 0));
             }
             // Desk lamp.
             var lamp = Gen.Mat(Gen.Hex(0xF26B1D), 0.2f, 0.4f);
@@ -405,9 +408,9 @@ namespace Taller
 
             // Real props from Sketchfab (CC BY), see the credits.
             ModelKit.Place("plant", d, new Vector3(0.75f, 0.17f, -0.36f), Quaternion.Euler(-90, 0, 0), new Vector3(0.22f, 0.34f, 0.22f));
-            ModelKit.Place("mug", d, new Vector3(-0.38f, 0.045f, 0.2f), Quaternion.identity, new Vector3(0.09f, 0.09f, 0.09f));
+            ModelKit.Place("mug", d, new Vector3(-0.38f, 0.045f, 0.2f), Quaternion.Euler(-90, 0, 0), new Vector3(0.09f, 0.09f, 0.09f));
             ModelKit.Place("tools", d, new Vector3(0.62f, 0.006f, 0.3f), Quaternion.Euler(-90, 0, 0), new Vector3(0.34f, 0.012f, 0.22f));
-            ModelKit.Place("keyboard", d, new Vector3(-0.72f, 0.012f, 0.14f), Quaternion.Euler(-90, 0, 0), new Vector3(0.44f, 0.024f, 0.15f), "keyboard", true);
+            ModelKit.Place("keyboard", d, new Vector3(-0.78f, 0.012f, 0.0f), Quaternion.Euler(-90, 0, 0), new Vector3(0.44f, 0.024f, 0.15f), "keyboard", true);
         }
 
         void BuildCase()
@@ -799,6 +802,8 @@ namespace Taller
             ledBlock.SetColor(Gen.BaseColorId, ledColor);
             powerLed.GetComponent<Renderer>().SetPropertyBlock(ledBlock);
 
+            if (wallGroup != null && viewCamera != null)
+                wallGroup.SetActive(root.InverseTransformPoint(viewCamera.transform.position).z > -0.5f);
             UpdateHotspots(time);
             UpdateMonitor(dt);
         }
