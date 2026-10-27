@@ -250,5 +250,22 @@ namespace Taller.Tests
             s.ChargeHelp();
             Assert.AreEqual(100 - Session.HelpCost, s.score);
         }
+
+        [Test]
+        public void SafetyFaultsAreCounted()
+        {
+            var s = Start(1);
+            Assert.AreEqual(0, s.SafetyFaults);
+            s.Do(ActionId.OpenPanel, PartId.SidePanel);
+            Assert.Greater(s.SafetyFaults, 0);
+        }
+
+        [Test]
+        public void HelpIsCounted()
+        {
+            var s = Start(1);
+            s.ChargeHelp();
+            Assert.AreEqual(1, s.helpUsed);
+        }
     }
 }

@@ -10,7 +10,7 @@ namespace Taller
     public partial class TallerUi
     {
         // HUD pieces
-        RectTransform taskStrip, taskFill;
+        RectTransform taskStrip, taskPips;
         Text taskLabel, taskText, taskBadge;
         Text levelTag, levelTitle, scoreText, powerLabel, tempText, arText, hintCostText, goalsLabel;
         Image arIcon, powerIcon, tempFill;
@@ -59,39 +59,41 @@ namespace Taller
             Place(chipsRow, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -132), new Vector2(1040, 64));
             HGroup(chipsRow, 10, null, TextAnchor.MiddleCenter);
 
-            taskStrip = Box(sf, "TaskStrip", Panel, UiKit.Rounded, 28);
-            Sticker(taskStrip.GetComponent<Image>(), 4f, 6f);
-            Place(taskStrip, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -210), new Vector2(1040, 100));
+            taskStrip = Box(sf, "TaskStrip", Hex(0xFFD45E), UiKit.Rounded, 14);
+            Sticker(taskStrip.GetComponent<Image>(), 4f, 7f);
+            Place(taskStrip, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -212), new Vector2(1040, 108));
+            taskStrip.localEulerAngles = new Vector3(0, 0, 0.5f);
             taskStrip.GetComponent<Image>().raycastTarget = true;
             var stripButton = taskStrip.gameObject.AddComponent<Button>();
             stripButton.targetGraphic = taskStrip.GetComponent<Image>();
             stripButton.transition = Selectable.Transition.None;
             stripButton.onClick.AddListener(ShowTasks);
-            HGroup(taskStrip, 18, new RectOffset(18, 14, 8, 14), TextAnchor.MiddleLeft);
-            var taskBadgeBox = Box(taskStrip, "Badge", Accent, UiKit.Rounded, 18);
-            Sticker(taskBadgeBox.GetComponent<Image>(), 3.5f, 0f);
-            Le(taskBadgeBox.gameObject, 112, 72);
-            taskBadge = Txt(taskBadgeBox, "1/9", 30, Chalk, TextAnchor.MiddleCenter, Face.Mono);
-            Stretch(taskBadge.rectTransform);
+            taskStrip.gameObject.AddComponent<PressScale>();
+            HGroup(taskStrip, 18, new RectOffset(26, 16, 8, 22), TextAnchor.MiddleLeft);
+            var tape = Box(taskStrip, "Tape", new Color(1f, 0.97f, 0.9f, 0.85f));
+            tape.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            Place(tape, new Vector2(0, 1), new Vector2(0.5f, 0.5f), new Vector2(120, 2), new Vector2(120, 30));
+            tape.localEulerAngles = new Vector3(0, 0, 4f);
             var taskCol = Node("Col", taskStrip);
             Le(taskCol.gameObject, -1, -1, 1);
             VGroup(taskCol, 0, null, TextAnchor.MiddleLeft);
-            taskLabel = Txt(taskCol, "SIGUIENTE TAREA", 17, Accent, TextAnchor.MiddleLeft, Face.Mono);
-            taskText = Txt(taskCol, "", 30, Ink, TextAnchor.MiddleLeft, Face.BodyBold);
+            var labelRow = Node("LabelRow", taskCol);
+            Le(labelRow.gameObject, -1, 26);
+            HGroup(labelRow, 12, null, TextAnchor.MiddleLeft);
+            taskLabel = Txt(labelRow, "TAREA", 18, Ink, TextAnchor.MiddleLeft, Face.Mono);
+            taskBadge = Txt(labelRow, "1/9", 18, Ink, TextAnchor.MiddleLeft, Face.Mono);
+            taskText = Txt(taskCol, "", 32, Ink, TextAnchor.MiddleLeft, Face.BodyBold);
             taskText.horizontalOverflow = HorizontalWrapMode.Overflow;
             taskText.resizeTextForBestFit = true;
             taskText.resizeTextMinSize = 20;
-            taskText.resizeTextMaxSize = 38;
-            Le(taskText.gameObject, -1, 46);
-            var go = Btn(taskStrip, "StripShow", "", 30, Accent, Chalk, 18, () => app.ShowCurrentTask(), Icons.Play);
-            Le(go.gameObject, 96, 72);
-            var taskTrack = Box(taskStrip, "Progress", Line, UiKit.Rounded, 5);
-            taskTrack.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
-            Fill(taskTrack, new Vector2(0, 0), new Vector2(1, 0), new Vector2(150, 8), new Vector2(-126, 16));
-            taskFill = Box(taskTrack, "Fill", Green, UiKit.Rounded, 5);
-            taskFill.anchorMin = Vector2.zero;
-            taskFill.anchorMax = new Vector2(0.1f, 1f);
-            taskFill.offsetMin = taskFill.offsetMax = Vector2.zero;
+            taskText.resizeTextMaxSize = 40;
+            Le(taskText.gameObject, -1, 54);
+            var go = Btn(taskStrip, "StripShow", "", 30, Accent, Chalk, 16, () => app.ShowCurrentTask(), Icons.Play);
+            Le(go.gameObject, 84, 70);
+            taskPips = Node("Pips", taskStrip);
+            taskPips.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            Fill(taskPips, new Vector2(0, 0), new Vector2(1, 0), new Vector2(26, 7), new Vector2(-110, 19));
+            HGroup(taskPips, 6, null, TextAnchor.MiddleLeft, true, true);
 
             tempBar = Box(sf, "Temp", Glass, UiKit.Rounded, 28);
             Sticker(tempBar.GetComponent<Image>(), 4f, 6f);
@@ -229,10 +231,15 @@ namespace Taller
             goalsLabel.text = "Tareas " + session.TasksDone + "/" + session.Tasks.Length;
             var current = app.CurrentTaskDef;
             int doneCount = session.TasksDone;
-            taskBadge.text = Mathf.Min(doneCount + 1, session.Tasks.Length) + "/" + session.Tasks.Length;
-            taskLabel.text = current == null ? "TODO LISTO" : "SIGUIENTE TAREA";
+            taskBadge.text = Mathf.Min(doneCount + 1, session.Tasks.Length) + " DE " + session.Tasks.Length;
+            taskLabel.text = current == null ? "TODO LISTO ·" : "TAREA";
             taskText.text = current == null ? "Pulsa Encender y prueba la PC" : current.text;
-            taskFill.anchorMax = new Vector2(Mathf.Max(0.03f, doneCount / (float)session.Tasks.Length), 1f);
+            Clear(taskPips);
+            for (int i = 0; i < session.Tasks.Length; i++)
+            {
+                var pip = Box(taskPips, "Pip", session.Tasks[i].done(session) ? Green : Hex(0xE6B93A), UiKit.Rounded, 4);
+                Sticker(pip.GetComponent<Image>(), 2.5f, 0f);
+            }
             tempBar.gameObject.SetActive(sim.running);
             powerLabel.text = sim.running ? "APAGAR" : "ENCENDER";
             powerIcon.color = Chalk;

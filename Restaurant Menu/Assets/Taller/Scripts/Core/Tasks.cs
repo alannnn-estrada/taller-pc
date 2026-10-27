@@ -73,7 +73,7 @@ namespace Taller
                         Clean("Limpia los ventiladores frontales", PartId.FanFront, s => s.dustFront),
                         Clean("Limpia el ventilador trasero", PartId.FanRear, s => s.dustRear),
                         Clean("Limpia el ventilador del procesador", PartId.CpuFan, s => s.dustCpu),
-                        Clean("Limpia los ventiladores de la tarjeta de video", PartId.Gpu, s => s.dustGpu),
+                        Clean("Limpia la tarjeta de video", PartId.Gpu, s => s.dustGpu),
                         Clean("Limpia el ventilador de la fuente", PartId.PsuFan, s => s.dustPsu),
                         ClosePanel, PlugBack, Finish());
                 case 2:
@@ -108,7 +108,7 @@ namespace Taller
                     return Join(
                         FirstBoot("Enciende y observa la temperatura"),
                         Prep,
-                        T("Conecta el ventilador del procesador", "Toca el conector CPU_FAN (arriba de la placa) y elige «Conectar el ventilador».", PartId.CpuFanHeader,
+                        T("Conecta el ventilador del CPU", "Toca el conector CPU_FAN (arriba de la placa) y elige «Conectar el ventilador».", PartId.CpuFanHeader,
                             s => s.sim.cpuFanConnected, (ActionId.Connect, PartId.CpuFanHeader, 0)),
                         T("Retira el disipador", "Toca el disipador y elige «Retirar el disipador».", PartId.CpuCooler,
                             s => s.Did(ActionId.CoolerRemove, PartId.CpuCooler), (ActionId.CoolerRemove, PartId.CpuCooler, 0)),

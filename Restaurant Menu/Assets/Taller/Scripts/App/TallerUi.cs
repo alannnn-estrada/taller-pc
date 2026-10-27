@@ -284,7 +284,11 @@ namespace Taller
             var foot = Node("Foot", sf);
             Fill(foot, new Vector2(0, 0), new Vector2(1, 0), new Vector2(56, 50), new Vector2(-56, 570));
             VGroup(foot, 26, null, TextAnchor.LowerCenter);
-            var play = Btn(foot, "Play", "JUGAR", 64, Accent, Chalk, 40, () => app.ShowLevels(), Icons.Play, Face.Title);
+            var play = Btn(foot, "Play", "JUGAR", 64, Accent, Chalk, 40, () =>
+            {
+                if (Metrics.ConfidenceBefore == 0 && Metrics.Records.Count == 0) ShowSurvey(true, () => app.ShowLevels());
+                else app.ShowLevels();
+            }, Icons.Play, Face.Title);
             Outlined(play.GetComponentInChildren<Text>(), Navy, 4f);
             Le(play.gameObject, -1, 170);
             var how = Btn(foot, "How", "Cómo se juega", 40, Panel, Ink, 36, () => ShowTutorial(), null, Face.BodyBold);
@@ -294,6 +298,12 @@ namespace Taller
             Le(row.gameObject, -1, 104);
             HGroup(row, 22, null, TextAnchor.MiddleCenter);
             var chip = Pill(row, "Stars", Panel);
+            chip.GetComponent<Image>().raycastTarget = true;
+            var chipButton = chip.gameObject.AddComponent<Button>();
+            chipButton.targetGraphic = chip.GetComponent<Image>();
+            chipButton.transition = Selectable.Transition.None;
+            chipButton.onClick.AddListener(ShowResults);
+            chip.gameObject.AddComponent<PressScale>();
             Sticker(Icon(chip, Icons.Star, Amber, 44), 3f, 0f);
             starsChipText = Txt(chip, "0 / 18", 34, Ink, TextAnchor.MiddleCenter, Face.Mono);
             var snd = Btn(row, "Sound", "", 40, Panel, Ink, 30, () => app.ToggleSound(), Icons.Sound);

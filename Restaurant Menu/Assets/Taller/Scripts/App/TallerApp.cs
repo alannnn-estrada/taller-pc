@@ -30,6 +30,7 @@ namespace Taller
         const string PrefSound = "taller.sound";
 
         bool bootedOnce;
+        float levelStart;
 
         void Start()
         {
@@ -96,6 +97,7 @@ namespace Taller
         public void StartPlay()
         {
             session = new Session(level);
+            levelStart = Time.realtimeSinceStartup;
             selected = null;
             bootedOnce = false;
             rig.autoOrbit = false;
@@ -174,8 +176,22 @@ namespace Taller
             {
                 PlayerPrefs.SetInt(PrefStars + level.number, Mathf.Max(Stars(level.number), s.stars));
                 PlayerPrefs.Save();
+                Metrics.Add(new LevelRecord
+                {
+                    level = level.number, seconds = Time.realtimeSinceStartup - levelStart, hints = s.hintsUsed, helps = s.helpUsed,
+                    faults = s.SafetyFaults, attempts = s.attempts, score = s.score, stars = s.stars,
+                });
                 Go(AppScreen.Result);
             }
+        }
+
+        public void ResetProgress()
+        {
+            for (int i = 1; i <= Levels.All.Length; i++) PlayerPrefs.DeleteKey(PrefStars + i);
+            PlayerPrefs.DeleteKey(PrefTutorial);
+            tutorialSeen = false;
+            PlayerPrefs.Save();
+            Changed?.Invoke();
         }
 
         public bool Hint(out string text, out int cost)

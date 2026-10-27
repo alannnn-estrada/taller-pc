@@ -66,6 +66,19 @@ namespace Taller
 
         public const int HelpCost = 10;
 
+        public int helpUsed;
+
+        /// <summary>Times the player touched things while plugged in or without discharging static.</summary>
+        public int SafetyFaults
+        {
+            get
+            {
+                counts.TryGetValue("hazard", out int h);
+                counts.TryGetValue("static", out int s);
+                return h + s;
+            }
+        }
+
         public bool Did(ActionId a, PartId p) => history.Contains((a, p));
 
         public TaskDef[] Tasks => level.tasks;
@@ -84,6 +97,7 @@ namespace Taller
         /// <summary>Charges the price of asking the game to do the current step.</summary>
         public void ChargeHelp()
         {
+            helpUsed++;
             score = Math.Max(0, score - HelpCost);
             log.Add(new LogEntry { text = "Pediste que la app hiciera un paso", delta = -HelpCost });
         }

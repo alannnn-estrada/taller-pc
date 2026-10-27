@@ -46,6 +46,10 @@ namespace Taller
         {
             Clear(modalCard);
             modalClosable = closable;
+            modalCard.GetComponent<Image>().color = Panel;
+            var layout = modalCard.GetComponent<VerticalLayoutGroup>();
+            layout.padding = new RectOffset(52, 52, 48, 48);
+            layout.spacing = 24;
             fill(modalCard);
             modalRoot.gameObject.SetActive(true);
             modalGroup.blocksRaycasts = true;
@@ -156,61 +160,148 @@ namespace Taller
             });
         }
 
+        /// <summary>The checklist as a clipboard: paper with ruled lines, ticked boxes and struck-through finished tasks.</summary>
         void ShowTasks()
         {
             var level = app.level;
             var session = app.session;
             ShowModal(card =>
             {
+                var cardImage = card.GetComponent<Image>();
+                cardImage.color = Hex(0xB5834F);
+                var group = card.GetComponent<VerticalLayoutGroup>();
+                group.padding = new RectOffset(26, 26, 64, 28);
+                group.spacing = 18;
                 int current = session.CurrentTask;
-                Txt(card, "CASO " + level.number + " · " + session.TasksDone + " DE " + session.Tasks.Length + " TAREAS", 24, Accent, TextAnchor.MiddleLeft, Face.Mono);
-                Txt(card, "Tareas", 60, Ink, TextAnchor.MiddleLeft, Face.Title);
-                var barTrack = Box(card, "Progress", Line, UiKit.Rounded, 12);
-                Sticker(barTrack.GetComponent<Image>(), 3f, 0f);
-                Le(barTrack.gameObject, -1, 24);
-                var barFill = Box(barTrack, "Fill", Green, UiKit.Rounded, 12);
-                barFill.anchorMin = Vector2.zero;
-                barFill.anchorMax = new Vector2(Mathf.Max(0.04f, session.TasksDone / (float)session.Tasks.Length), 1f);
-                barFill.offsetMin = barFill.offsetMax = Vector2.zero;
+                int total = session.Tasks.Length;
 
-                var scroll = ScrollList(card, "TaskList", out var list, 12, new RectOffset(6, 6, 6, 10));
-                Le(scroll.gameObject, -1, 900);
+                // paper
+                var paper = Box(card, "Paper", Hex(0xFBF4E2), UiKit.Rounded, 16);
+                Sticker(paper.GetComponent<Image>(), 3.5f, 0f);
+                VGroup(paper, 8, new RectOffset(34, 34, 40, 26));
+
+                var head = Node("Head", paper);
+                Le(head.gameObject, -1, 84);
+                HGroup(head, 16, null, TextAnchor.MiddleLeft);
+                var title = Txt(head, "LISTA DE TAREAS", 46, Ink, TextAnchor.MiddleLeft, Face.Title);
+                Le(title.gameObject, -1, -1, 1);
+                var count = Box(head, "Count", session.TasksDone == total ? Green : Accent, UiKit.Circle);
+                Sticker(count.GetComponent<Image>(), 4f, 0f);
+                Le(count.gameObject, 84, 84);
+                Stretch(Txt(count, session.TasksDone + "/" + total, 26, Chalk, TextAnchor.MiddleCenter, Face.Mono).rectTransform);
+                Txt(paper, "CASO " + level.number + " · " + level.title.ToUpperInvariant(), 20, Muted, TextAnchor.MiddleLeft, Face.Mono);
+                var rule1 = Box(paper, "Rule", Ink);
+                Le(rule1.gameObject, -1, 5);
+
+                var scroll = ScrollList(paper, "TaskList", out var list, 0, new RectOffset(0, 0, 6, 12));
+                Le(scroll.gameObject, -1, 760);
                 RectTransform currentRow = null;
-                for (int i = 0; i < session.Tasks.Length; i++)
+                for (int i = 0; i < total; i++)
                 {
                     var task = session.Tasks[i];
                     bool done = task.done(session);
                     bool isCurrent = i == current;
-                    var row = Box(list, "Task" + (i + 1), isCurrent ? Amber : done ? PanelHi : Panel, UiKit.Rounded, 26);
-                    Sticker(row.GetComponent<Image>(), isCurrent ? 5f : 3.5f, isCurrent ? 8f : 0f);
-                    VGroup(row, 10, isCurrent ? new RectOffset(26, 26, 20, 22) : new RectOffset(24, 24, 12, 14));
-                    if (isCurrent) currentRow = row;
+                    var row = Node("Task" + (i + 1), list);
+                    VGroup(row, 4, new RectOffset(4, 4, 10, 6));
+                    row.localEulerAngles = new Vector3(0, 0, i % 2 == 0 ? 0.25f : -0.25f);
+                    if (isCurrent)
+                    {
+                        currentRow = row;
+                        var mark = Box(row, "Highlighter", WithAlpha(Amber, 0.75f), UiKit.Rounded, 12);
+                        mark.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+                        Stretch(mark);
+                        mark.SetAsFirstSibling();
+                    }
 
                     var line = Node("Line", row);
-                    HGroup(line, 20, null, TextAnchor.MiddleLeft);
-                    var box = Box(line, "Check", done ? Green : Chalk, UiKit.Rounded, 12);
-                    Sticker(box.GetComponent<Image>(), 3.5f, 0f);
-                    Le(box.gameObject, 56, 56);
-                    if (done) { var mark = Icon(box, Icons.Check, Chalk, 44); mark.rectTransform.sizeDelta = new Vector2(44, 44); }
-                    var label = Txt(line, task.text, isCurrent ? 38 : 31, done ? Muted : Ink, TextAnchor.MiddleLeft, isCurrent ? Face.BodyBold : Face.Body);
-                    Le(label.gameObject, -1, -1, 1);
-                    Txt(line, (i + 1).ToString(), 26, Muted, TextAnchor.MiddleRight, Face.Mono);
+                    Le(line.gameObject, -1, 64);
+                    HGroup(line, 18, new RectOffset(10, 8, 0, 0), TextAnchor.MiddleLeft);
 
-                    if (!isCurrent) continue;
-                    Txt(row, task.how, 31, Ink, TextAnchor.UpperLeft);
-                    var buttons = Node("Buttons", row);
-                    Le(buttons.gameObject, -1, 104);
-                    HGroup(buttons, 14, null, TextAnchor.MiddleCenter, true);
-                    var show = Btn(buttons, "Show", "Mostrar", 34, Accent, Chalk, 28, () => { CloseModal(); app.ShowCurrentTask(); }, Icons.Eye, Face.Title);
-                    Le(show.gameObject, -1, -1, 1);
-                    var help = Btn(buttons, "DoIt", "Hazlo por mí  −" + Session.HelpCost, 32, Panel, Ink, 28, () => { app.AutoStep(); if (app.screen == AppScreen.Play) ShowTasks(); });
-                    Le(help.gameObject, -1, -1, 1.3f);
+                    var box = Box(line, "Check", Hex(0xFFFFFF), UiKit.Rounded, 10);
+                    Sticker(box.GetComponent<Image>(), 3.5f, 0f);
+                    Le(box.gameObject, 52, 52);
+                    if (done)
+                    {
+                        var x = Icon(box, Icons.Close, Red, 78);
+                        x.rectTransform.sizeDelta = new Vector2(78, 78);
+                        x.rectTransform.localEulerAngles = new Vector3(0, 0, -8f);
+                    }
+
+                    var holder = Node("Label", line);
+                    Le(holder.gameObject, -1, 56, 1);
+                    var text = Txt(holder, task.text, isCurrent ? 31 : 28, done ? Muted : Ink, TextAnchor.MiddleLeft, isCurrent ? Face.BodyBold : Face.Body);
+                    text.horizontalOverflow = HorizontalWrapMode.Overflow;
+                    var trt = text.rectTransform;
+                    trt.anchorMin = new Vector2(0, 0);
+                    trt.anchorMax = new Vector2(0, 1);
+                    trt.pivot = new Vector2(0, 0.5f);
+                    trt.anchoredPosition = Vector2.zero;
+                    trt.sizeDelta = new Vector2(Mathf.Min(text.preferredWidth + 8f, 640f), 0);
+                    if (done)
+                    {
+                        var strike = Box(holder, "Strike", Navy);
+                        strike.anchorMin = strike.anchorMax = new Vector2(0, 0.5f);
+                        strike.pivot = new Vector2(0, 0.5f);
+                        strike.sizeDelta = new Vector2(Mathf.Min(text.preferredWidth + 14f, 650f), 5f);
+                        strike.anchoredPosition = new Vector2(-4f, -5f);
+                        strike.localEulerAngles = new Vector3(0, 0, i % 2 == 0 ? 1.2f : -1.2f);
+                    }
+                    Txt(line, (i + 1).ToString("00"), 22, Muted, TextAnchor.MiddleRight, Face.Mono);
+
+                    if (isCurrent)
+                    {
+                        var how = Txt(row, task.how, 28, Ink, TextAnchor.UpperLeft);
+                        how.rectTransform.offsetMin = Vector2.zero;
+                        var buttons = Node("Buttons", row);
+                        Le(buttons.gameObject, -1, 92);
+                        HGroup(buttons, 14, new RectOffset(0, 0, 4, 8), TextAnchor.MiddleCenter, true);
+                        var show = Btn(buttons, "Show", "Mostrar", 30, Accent, Chalk, 22, () => { CloseModal(); app.ShowCurrentTask(); }, Icons.Eye, Face.Title);
+                        Le(show.gameObject, -1, -1, 1);
+                        var help = Btn(buttons, "DoIt", "Hazlo por mí  −" + Session.HelpCost, 28, Panel, Ink, 22, () => { app.AutoStep(); if (app.screen == AppScreen.Play) ShowTasks(); });
+                        Le(help.gameObject, -1, -1, 1.3f);
+                    }
+                    else
+                    {
+                        var ruled = Box(row, "Ruled", Line);
+                        Le(ruled.gameObject, -1, 3);
+                    }
                 }
                 if (currentRow != null) StartCoroutine(ScrollToRow(scroll, list, currentRow));
-                if (current < 0) Txt(card, "¡Todo listo! Ya puedes probar la PC.", 34, Green, TextAnchor.MiddleLeft, Face.BodyBold);
 
-                var close = Btn(card, "Close", "Cerrar", 38, Accent, Chalk, 32, CloseModal, null, Face.Title);
+                if (current < 0)
+                {
+                    var stamp = Box(paper, "Stamp", Color.clear);
+                    Le(stamp.gameObject, -1, 100);
+                    var st = Txt(stamp, "¡LISTO PARA PROBAR!", 54, Red, TextAnchor.MiddleCenter, Face.Title);
+                    Stretch(st.rectTransform);
+                    Outlined(st, WithAlpha(Red, 0.35f), 3f);
+                    stamp.localEulerAngles = new Vector3(0, 0, -4f);
+                }
+
+                var close = Btn(card, "Close", "SEGUIR", 38, Accent, Chalk, 30, CloseModal, null, Face.Title);
+                Outlined(close.GetComponentInChildren<Text>(), Navy, 3f);
                 Le(close.gameObject, -1, 112);
+
+                // metal clip overlapping the top edge of the board
+                var clip = Box(card, "Clip", Hex(0xC7CDD3), UiKit.Rounded, 20);
+                clip.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+                Sticker(clip.GetComponent<Image>(), 4f, 5f);
+                clip.anchorMin = clip.anchorMax = new Vector2(0.5f, 1f);
+                clip.pivot = new Vector2(0.5f, 0.5f);
+                clip.sizeDelta = new Vector2(320, 92);
+                clip.anchoredPosition = new Vector2(0, -4);
+                var slot = Box(clip, "Slot", Navy, UiKit.Rounded, 10);
+                slot.anchorMin = slot.anchorMax = new Vector2(0.5f, 0.5f);
+                slot.sizeDelta = new Vector2(190, 22);
+                slot.anchoredPosition = Vector2.zero;
+                foreach (var side in new[] { -1f, 1f })
+                {
+                    var bolt = Box(clip, "Bolt", Hex(0x8B939B), UiKit.Circle);
+                    Sticker(bolt.GetComponent<Image>(), 2.5f, 0f);
+                    bolt.anchorMin = bolt.anchorMax = new Vector2(0.5f, 0.5f);
+                    bolt.sizeDelta = new Vector2(24, 24);
+                    bolt.anchoredPosition = new Vector2(side * 125f, 0);
+                }
             });
         }
 
@@ -220,7 +311,7 @@ namespace Taller
             yield return null;
             if (row == null || content == null) yield break;
             float max = Mathf.Max(0f, content.rect.height - viewport.rect.height);
-            content.anchoredPosition = new Vector2(0f, Mathf.Clamp(-row.anchoredPosition.y - 30f, 0f, max));
+            content.anchoredPosition = new Vector2(0f, Mathf.Clamp(-row.anchoredPosition.y - 220f, 0f, max));
         }
 
         // ---- cleaning tool chooser ----
@@ -279,6 +370,7 @@ namespace Taller
             if (session == null) return;
             Clear(resultBody);
             Clear(confetti);
+            if (app.level.number == Levels.All.Length && Metrics.ConfidenceAfter == 0) StartCoroutine(DelayedSurvey());
             var l = app.level;
 
             Outlined(Txt(resultBody, "¡CASO RESUELTO!", 32, Amber, TextAnchor.MiddleCenter, Face.Mono), Navy, 3f);
