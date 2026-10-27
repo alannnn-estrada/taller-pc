@@ -24,12 +24,12 @@ namespace Taller.Tests
         [Test]
         public void EveryLevelStartsBrokenAndPowerOnShowsTheSymptom()
         {
-            var expected = new[] { BootKind.OkHot, BootKind.ButtonDead, BootKind.NoSignal, BootKind.Beeps, BootKind.Overheat, BootKind.Ok };
-            for (int i = 1; i <= 6; i++)
+            var expected = new[] { BootKind.OkHot, BootKind.ButtonDead, BootKind.NoSignal, BootKind.Beeps, BootKind.Overheat, BootKind.Ok, BootKind.Ok };
+            for (int i = 1; i <= 7; i++)
             {
                 var s = Start(i);
                 Assert.AreEqual(expected[i - 1], s.sim.Evaluate().kind, "level " + i);
-                Assert.AreEqual(6, Levels.All.Length);
+                Assert.AreEqual(7, Levels.All.Length);
                 Assert.AreEqual(3, Levels.All[i - 1].hints.Length, "hints of level " + i);
             }
         }
@@ -249,7 +249,7 @@ namespace Taller.Tests
         }
 
         [Test]
-        public void FollowingTheChecklistSolvesEveryLevelWithoutPenalties([Range(1, 6)] int level)
+        public void FollowingTheChecklistSolvesEveryLevelWithoutPenalties([Range(1, 7)] int level)
         {
             SolveByChecklist(Start(level));
         }

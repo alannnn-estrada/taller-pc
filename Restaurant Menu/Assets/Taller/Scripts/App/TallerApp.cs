@@ -30,7 +30,6 @@ namespace Taller
         const string PrefSound = "taller.sound";
         const string PrefMusic = "taller.music";
         const string PrefHaptics = "taller.haptics";
-        const string PrefVariant = "taller.variant6";
 
         bool bootedOnce;
         float levelStart;
@@ -138,8 +137,7 @@ namespace Taller
 
         public void ShowLevels() => Go(AppScreen.Levels);
 
-        /// <summary>Level 6 alternates between adding RAM and installing a disk each time it is solved.</summary>
-        public LevelDef LevelFor(int number) => Levels.For(number, PlayerPrefs.GetInt(PrefVariant, 0));
+        public LevelDef LevelFor(int number) => Levels.All[number - 1];
 
         public void OpenIntro(int number)
         {
@@ -246,7 +244,6 @@ namespace Taller
             if (s != null && s.won)
             {
                 PlayerPrefs.SetInt(PrefStars + level.number, Mathf.Max(Stars(level.number), s.stars));
-                if (level.number == 6) PlayerPrefs.SetInt(PrefVariant, 1 - PlayerPrefs.GetInt(PrefVariant, 0));
                 PlayerPrefs.Save();
                 Metrics.Add(new LevelRecord
                 {
@@ -261,7 +258,6 @@ namespace Taller
         {
             for (int i = 1; i <= Levels.All.Length; i++) PlayerPrefs.DeleteKey(PrefStars + i);
             PlayerPrefs.DeleteKey(PrefTutorial);
-            PlayerPrefs.DeleteKey(PrefVariant);
             PlayerPrefs.DeleteKey(PrefHowTo);
             tutorialSeen = false;
             PlayerPrefs.Save();

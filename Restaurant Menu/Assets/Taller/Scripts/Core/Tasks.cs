@@ -129,9 +129,9 @@ namespace Taller
             return list.ToArray();
         }
 
-        public static TaskDef[] For(int level, int variant = 0)
+        public static TaskDef[] For(int level)
         {
-            if (level == 6 && variant == 1)
+            if (level == 7)
                 return Join(Prep,
                     T("Desliza el disco en la bahía", "Toca la bahía de disco (abajo, al frente) y elige «1 · Deslizar el disco».", PartId.DiskBay,
                         s => s.sim.diskInBay, (ActionId.DiskInsert, PartId.DiskBay, 0)),

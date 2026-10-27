@@ -29,15 +29,11 @@ namespace Taller
         static Levels()
         {
             foreach (var level in All) level.tasks = TaskLists.For(level.number);
-            Storage.tasks = TaskLists.For(6, 1);
         }
-
-        /// <summary>The level to play: number 6 alternates between adding RAM (variant 0) and installing a disk (variant 1).</summary>
-        public static LevelDef For(int number, int variant) => number == 6 && variant == 1 ? Storage : All[number - 1];
 
         public static readonly LevelDef Storage = new LevelDef
         {
-            number = 6, title = "Más almacenamiento",
+            number = 7, title = "Más almacenamiento",
             symptom = "Disco lleno: quiere agregar un SSD",
             goal = "Instala el disco nuevo en la bahía, fíjalo y conéctalo para que la PC lo reconozca.",
             customerName = "Marcos", customerRole = "Fotógrafo", customerColor = "#C58BDB",
@@ -220,6 +216,7 @@ namespace Taller
                 },
                 won = (s, b) => b.kind == BootKind.Ok && s.InstalledRamGb == 16 && s.DualChannel,
             },
+            Storage,
         };
     }
 }

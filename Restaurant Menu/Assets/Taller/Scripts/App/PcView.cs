@@ -517,7 +517,7 @@ namespace Taller
             var sw = Part(PartId.PsuSwitch, root, "PsuSwitch", new Vector3(-0.2235f, 0.022f, 0.055f));
             Gen.Box(sw.transform, "Plate", Vector3.zero, new Vector3(0.004f, 0.026f, 0.018f), black);
             rocker = Gen.Box(sw.transform, "Rocker", new Vector3(-0.0022f, 0, 0), new Vector3(0.004f, 0.016f, 0.011f), Gen.Mat(Gen.Hex(0xe14b4b), 0f, 0.3f, 0.5f));
-            Col(sw.transform, Vector3.zero, new Vector3(0.07f, 0.08f, 0.08f));
+            Col(sw.transform, Vector3.zero, new Vector3(0.08f, 0.09f, 0.1f));
         }
 
         void BuildCooler()
@@ -649,9 +649,9 @@ namespace Taller
             Col(plug.transform, Vector3.zero, new Vector3(0.12f, 0.09f, 0.1f));
             var inlet = new GameObject("PowerInletTouch");
             inlet.transform.SetParent(root, false);
-            inlet.transform.localPosition = new Vector3(-0.27f, 0.03f, 0.03f);
+            inlet.transform.localPosition = new Vector3(-0.255f, 0.05f, -0.02f);
             inlet.AddComponent<PcPart>().id = PartId.PowerCable;
-            Col(inlet.transform, Vector3.zero, new Vector3(0.12f, 0.08f, 0.12f));
+            Col(inlet.transform, Vector3.zero, new Vector3(0.05f, 0.07f, 0.05f));
             Cable("PowerCable", rubber, 0.0035f,
                 new[] { new Vector3(-0.2255f, 0.06f, 0f), new Vector3(-0.27f, 0.02f, 0.0f), new Vector3(-0.38f, 0.008f, 0.06f), new Vector3(-0.5f, 0.012f, 0.12f) },
                 new Vector3(-0.6f, 0.012f, 0.14f), new Vector3(-0.46f, 0.012f, 0.33f), plug.transform,
@@ -928,25 +928,27 @@ namespace Taller
             switch (part.Value)
             {
                 case PartId.Ram1: case PartId.Ram2: case PartId.Ram3: case PartId.Ram4:
-                    return new View { target = new Vector3(0.03f, 0.27f, -0.06f), yaw = 8f, pitch = 8f, distance = 0.62f };
+                    return new View { target = new Vector3(0.03f, 0.27f, -0.06f), yaw = 8f, pitch = 8f, distance = 0.85f };
                 case PartId.CpuCooler: case PartId.CpuFan: case PartId.CpuFanHeader:
-                    return new View { target = new Vector3(-0.07f, 0.27f, -0.03f), yaw = 10f, pitch = 12f, distance = 0.5f };
+                    return new View { target = new Vector3(-0.07f, 0.27f, -0.03f), yaw = 10f, pitch = 12f, distance = 0.8f };
                 case PartId.DiskBay:
-                    return new View { target = new Vector3(0.12f, 0.06f, 0f), yaw = 22f, pitch = 16f, distance = 0.85f };
+                    return new View { target = new Vector3(0.12f, 0.06f, 0f), yaw = 22f, pitch = 16f, distance = 1.0f };
                 case PartId.Gpu:
-                    return new View { target = new Vector3(-0.05f, 0.145f, -0.03f), yaw = 12f, pitch = 14f, distance = 0.6f };
+                    return new View { target = new Vector3(-0.05f, 0.145f, -0.03f), yaw = 12f, pitch = 14f, distance = 0.9f };
                 case PartId.FrontHeader:
-                    return new View { target = new Vector3(0.1f, 0.15f, -0.07f), yaw = 15f, pitch = 10f, distance = 0.5f };
+                    return new View { target = new Vector3(0.1f, 0.15f, -0.07f), yaw = 15f, pitch = 10f, distance = 0.8f };
                 case PartId.Motherboard:
                     return new View { target = new Vector3(-0.04f, 0.215f, -0.05f), yaw = 10f, pitch = 10f, distance = 0.8f };
-                case PartId.FanFront: case PartId.PowerButton:
-                    return new View { target = new Vector3(0.2f, 0.25f, 0f), yaw = 78f, pitch = 14f, distance = 0.8f };
+                case PartId.FanFront:
+                    return new View { target = new Vector3(0.2f, 0.25f, 0f), yaw = 78f, pitch = 14f, distance = 1.05f };
+                case PartId.PowerButton:
+                    return new View { target = new Vector3(0.22f, 0.36f, 0f), yaw = 62f, pitch = 14f, distance = 1.6f };
                 case PartId.FanRear:
-                    return new View { target = new Vector3(-0.2f, 0.3f, 0f), yaw = -75f, pitch = 14f, distance = 0.8f };
+                    return new View { target = new Vector3(-0.2f, 0.3f, 0f), yaw = -75f, pitch = 14f, distance = 1.1f };
                 case PartId.PowerCable:
                     return new View { target = new Vector3(-0.42f, 0.03f, 0.1f), yaw = -80f, pitch = 30f, distance = 1.0f };
                 case PartId.PsuSwitch:
-                    return new View { target = new Vector3(-0.4f, 0.05f, 0.05f), yaw = -62f, pitch = 20f, distance = 0.9f };
+                    return new View { target = new Vector3(-0.3f, 0.08f, 0.04f), yaw = -62f, pitch = 22f, distance = 1.25f };
                 case PartId.VideoCable:
                     return new View { target = new Vector3(-0.3f, 0.18f, -0.1f), yaw = -62f, pitch = 18f, distance = 1.0f };
                 case PartId.Monitor:

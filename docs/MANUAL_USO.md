@@ -34,5 +34,5 @@ El botón del engrane (inicio o pausa) activa o apaga los efectos de sonido, la 
 ## Resultados
 El botón de estrellas del inicio abre la pantalla de resultados: progreso, confianza antes y después, cómo juegas (casos sin ayuda, fallos de seguridad, tiempo), cada caso e insignias. Para evaluadores, al final están *Exportar datos* (CSV al portapapeles) y *Nuevo participante* (borra todo).
 
-## Caso 6
-Alterna cada vez que lo resuelves: una vez se instala memoria RAM y la siguiente un disco SSD en la bahía.
+## Casos 6 y 7
+El 6 amplía la memoria RAM (doble canal) y el 7 instala un disco SSD en la bahía.

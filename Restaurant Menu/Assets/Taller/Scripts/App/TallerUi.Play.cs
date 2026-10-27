@@ -40,10 +40,15 @@ namespace Taller
             Place(menu.GetComponent<RectTransform>(), new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -20), new Vector2(96, 96));
             var titleChip = Box(sf, "Title", Glass, UiKit.Rounded, 30);
             Sticker(titleChip.GetComponent<Image>(), 4f, 6f);
-            Place(titleChip, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-30, -20), new Vector2(430, 96));
+            Place(titleChip, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-40, -20), new Vector2(440, 96));
             VGroup(titleChip, 0, new RectOffset(30, 20, 10, 10), TextAnchor.MiddleLeft);
             levelTag = Txt(titleChip, "NIVEL 1", 22, Accent, TextAnchor.MiddleLeft, Face.Mono);
             levelTitle = Txt(titleChip, "", 32, Ink, TextAnchor.MiddleLeft, Face.Title);
+            levelTitle.horizontalOverflow = HorizontalWrapMode.Overflow;
+            levelTitle.resizeTextForBestFit = true;
+            levelTitle.resizeTextMinSize = 16;
+            levelTitle.resizeTextMaxSize = 32;
+            Le(levelTitle.gameObject, -1, 44);
             scorePill = Box(sf, "Score", Amber, UiKit.Rounded, 30);
             Sticker(scorePill.GetComponent<Image>(), 4f, 6f);
             Place(scorePill, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-136, -20), new Vector2(208, 96));

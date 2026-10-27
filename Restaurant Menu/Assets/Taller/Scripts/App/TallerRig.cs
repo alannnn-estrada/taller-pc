@@ -165,7 +165,8 @@ namespace Taller
             float k = 1f - Mathf.Exp(-6f * Time.unscaledDeltaTime);
             yaw = Mathf.LerpAngle(yaw, goal.yaw, pressing && dragged ? 0f : k);
             pitch = Mathf.Lerp(pitch, goal.pitch, pressing && dragged ? 0f : k);
-            distance = Mathf.Lerp(distance, goal.distance * zoom, k);
+            float narrow = Mathf.Max(1f, 0.5625f / Mathf.Max(tableCamera.aspect, 0.2f));
+            distance = Mathf.Lerp(distance, goal.distance * zoom * narrow, k);
             look = Vector3.Lerp(look, goal.target, k);
 
             float vfov = tableCamera.fieldOfView * Mathf.Deg2Rad;
@@ -251,13 +252,33 @@ namespace Taller
             var cam = Mode == ViewMode.Table ? tableCamera : arCamera;
             var ray = cam.ScreenPointToRay(screen);
             PartId? hit = null;
-            if (Physics.Raycast(ray, out var info, 20f))
+            float scale = Mathf.Max(holder.lossyScale.x, 0.01f);
+            var hits = Physics.SphereCastAll(ray, 0.012f * scale, 20f);
+            if (hits.Length > 0)
             {
-                var part = info.collider.GetComponentInParent<PcPart>();
-                if (part != null) hit = part.id;
+                Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+                float limit = hits[0].distance + 0.06f * scale;
+                int best = int.MinValue;
+                foreach (var h in hits)
+                {
+                    if (h.distance > limit) break;
+                    var part = h.collider.GetComponentInParent<PcPart>();
+                    if (part == null) continue;
+                    int priority = Priority(part.id);
+                    if (priority > best) { best = priority; hit = part.id; }
+                }
             }
             Tapped?.Invoke(hit);
         }
+
+        /// <summary>Small controls win over the cables and big surfaces next to them.</summary>
+        static int Priority(PartId id) => id switch
+        {
+            PartId.PsuSwitch or PartId.PowerButton or PartId.FrontHeader or PartId.CpuFanHeader => 3,
+            PartId.VideoCable or PartId.PowerCable or PartId.DiskBay => 2,
+            PartId.Chassis or PartId.SidePanel => 0,
+            _ => 1,
+        };
 
         static bool OverUi()
         {
