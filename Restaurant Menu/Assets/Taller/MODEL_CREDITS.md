@@ -1,5 +1,7 @@
 # Credits
 
+Team: Alan Estrada, Victor Zacarias, Carlos Villeda, Luis Cruz.
+
 3D models (Sketchfab, licence CC BY 4.0, downloaded unmodified and fitted in code):
 
 - "RAM Corsair Vengeance LPX" by supahot — https://sketchfab.com/3d-models/ram-corsair-vengeance-lpx-ee11e1926e514075a70642ecb5dc5c2d

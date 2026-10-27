@@ -316,7 +316,7 @@ namespace Taller
         void Update()
         {
             pc.guide = guided && screen == AppScreen.Play ? CurrentTaskDef?.part : null;
-            audio.musicLevel = screen == AppScreen.Play ? 0.55f : 1f;
+            audio.musicLevel = screen == AppScreen.Play ? 0.6f : 1f;
             if (session == null || screen != AppScreen.Play) { audio.SetFans(false, 0f); return; }
             var sim = session.sim;
             audio.SetFans(sim.running, sim.Noise);

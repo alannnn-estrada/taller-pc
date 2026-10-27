@@ -238,11 +238,24 @@ namespace Taller
             ShowModal(card =>
             {
                 Txt(card, "CRÉDITOS", 60, Ink, TextAnchor.MiddleCenter, Face.Title);
-                Txt(card, "MODELOS 3D · CC BY 4.0 · SKETCHFAB", 22, Accent, TextAnchor.MiddleLeft, Face.Mono);
-                Txt(card, "«RAM Corsair Vengeance LPX» de supahot\n«Noctua fan» de BlackCube\n«Noctua NH-D15 CPU cooler» de SzaBa\n«Monstera Deliciosa Potted» de Giora\n«Coffee Mug» de Ole Gunnar Isager\n«Lowpoly Tools» de Loïc Norgeot\n«Mechanical keyboard» de FelikinRuslan", 36, Ink, TextAnchor.UpperLeft);
-                Txt(card, "TIPOGRAFÍAS · SIL OFL", 22, Accent, TextAnchor.MiddleLeft, Face.Mono);
-                Txt(card, "Bowlby One, Barlow Condensed y Space Mono (Google Fonts).", 36, Ink, TextAnchor.UpperLeft);
-                Txt(card, "El resto de piezas, sonidos e iconos se generan en código.", 32, Muted, TextAnchor.UpperLeft);
+                var scroll = ScrollList(card, "CreditsList", out var list, 12, new RectOffset(0, 0, 4, 10));
+                Le(scroll.gameObject, -1, 820);
+
+                Txt(list, "EQUIPO", 22, Accent, TextAnchor.MiddleLeft, Face.Mono);
+                foreach (var person in new[] { "Alan Estrada", "Victor Zacarias", "Carlos Villeda", "Luis Cruz" })
+                {
+                    var chip = Box(list, "Person", PanelHi, UiKit.Rounded, 20);
+                    Sticker(chip.GetComponent<Image>(), 3.5f, 0f);
+                    Le(chip.gameObject, -1, 84);
+                    Stretch(Txt(chip, person, 42, Ink, TextAnchor.MiddleCenter, Face.Title).rectTransform);
+                }
+                Txt(list, "MODELOS 3D · CC BY 4.0 · SKETCHFAB", 22, Accent, TextAnchor.MiddleLeft, Face.Mono);
+                Txt(list, "«RAM Corsair Vengeance LPX» de supahot\n«Noctua fan» de BlackCube\n«Noctua NH-D15 CPU cooler» de SzaBa\n«Monstera Deliciosa Potted» de Giora\n«Coffee Mug» de Ole Gunnar Isager\n«Lowpoly Tools» de Loïc Norgeot\n«Mechanical keyboard» de FelikinRuslan", 32, Ink, TextAnchor.UpperLeft);
+                Txt(list, "TIPOGRAFÍAS · SIL OFL", 22, Accent, TextAnchor.MiddleLeft, Face.Mono);
+                Txt(list, "Bowlby One, Barlow Condensed y Space Mono (Google Fonts).", 32, Ink, TextAnchor.UpperLeft);
+                Txt(list, "SONIDO", 22, Accent, TextAnchor.MiddleLeft, Face.Mono);
+                Txt(list, "Efectos y música generados en código.", 32, Ink, TextAnchor.UpperLeft);
+
                 var close = Btn(card, "Close", "Cerrar", 38, Accent, Chalk, 32, CloseModal, null, Face.Title);
                 Le(close.gameObject, -1, 112);
             });

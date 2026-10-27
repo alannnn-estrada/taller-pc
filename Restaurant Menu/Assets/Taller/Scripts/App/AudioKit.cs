@@ -11,6 +11,8 @@ namespace Taller
 
         public bool enabledSounds = true;
         public bool enabledMusic = true;
+
+        public bool MusicPlaying => music != null && music.isPlaying;
         /// <summary>1 in the menus, lower while playing so the PC's own sounds stay clear.</summary>
         public float musicLevel = 1f;
 
@@ -64,7 +66,7 @@ namespace Taller
                 musicJob = null;
             }
             if (music.clip == null) return;
-            float target = enabledMusic ? 0.22f * musicLevel : 0f;
+            float target = enabledMusic ? 0.34f * musicLevel : 0f;
             music.volume = Mathf.MoveTowards(music.volume, target, Time.unscaledDeltaTime * 0.5f);
             if (target > 0f && !music.isPlaying) music.Play();
             else if (target <= 0f && music.volume <= 0.001f && music.isPlaying) music.Pause();
@@ -237,43 +239,47 @@ namespace Taller
             }
         }
 
-        /// <summary>Computed on a worker thread so the first frames of the app are not delayed.</summary>
+        /// <summary>
+        /// A short, calm loop (four bars, repeated): warm chord pads in the mid range, a soft bass with a strong second harmonic so phone
+        /// speakers can play it, and a steady arpeggio of plucks. Computed on a worker thread so the first frames are not delayed.
+        /// </summary>
         static float[] MusicData()
         {
-            const float bpm = 66f;
+            const float bpm = 72f;
             float beat = 60f / bpm;
-            const int bars = 8;
+            const int bars = 4;
             int n = (int)(bars * 4 * beat * Rate);
             var buf = new float[n];
+            // Cmaj7 - Am7 - Fmaj7 - G6, voiced around middle C
             float[][] chords =
             {
-                new[] { 130.81f, 164.81f, 196.00f, 246.94f },
-                new[] { 110.00f, 130.81f, 164.81f, 196.00f },
-                new[] { 87.31f, 110.00f, 130.81f, 164.81f },
-                new[] { 98.00f, 123.47f, 146.83f, 164.81f },
+                new[] { 261.63f, 329.63f, 392.00f, 493.88f },
+                new[] { 220.00f, 261.63f, 329.63f, 392.00f },
+                new[] { 174.61f, 220.00f, 261.63f, 329.63f },
+                new[] { 196.00f, 246.94f, 293.66f, 329.63f },
             };
+            float[] roots = { 65.41f, 55.00f, 87.31f, 98.00f };
+            int[] pattern = { 0, 2, 1, 3, 2, 1, 3, 2 };
             for (int bar = 0; bar < bars; bar++)
             {
-                var chord = chords[bar % 4];
+                var chord = chords[bar];
                 float start = bar * 4 * beat;
-                foreach (float f in chord) AddNote(buf, start, 5f * beat, f * 2f, 0.045f, true);
-                AddNote(buf, start, 5f * beat, chord[0] * 0.5f, 0.07f, true);
+                foreach (float f in chord) AddNote(buf, start, 4.6f * beat, f, 0.05f, true);
+                AddNote(buf, start, 4.2f * beat, roots[bar], 0.09f, true);
+                AddNote(buf, start, 4.2f * beat, roots[bar] * 2f, 0.07f, true);
+                for (int step = 0; step < 8; step++)
+                    AddNote(buf, start + step * beat * 0.5f, 1.4f, chord[pattern[step]] * 2f, 0.07f, false);
             }
-            float[] scale = { 523.25f, 587.33f, 659.25f, 783.99f, 880.00f, 1046.50f };
-            var rnd = new System.Random(11);
-            for (int k = 0; k < bars * 8; k++)
-                if (rnd.NextDouble() < 0.42)
-                    AddNote(buf, k * beat * 0.5f, 1.8f, scale[rnd.Next(scale.Length)], 0.05f, false);
 
             int delay = (int)(beat * 0.75f * Rate);
             for (int pass = 0; pass < 2; pass++)
             {
                 var copy = (float[])buf.Clone();
-                for (int i = 0; i < n; i++) buf[(i + delay) % n] += copy[i] * 0.33f;
+                for (int i = 0; i < n; i++) buf[(i + delay) % n] += copy[i] * 0.3f;
             }
             float peak = 0.001f;
             for (int i = 0; i < n; i++) peak = Mathf.Max(peak, Mathf.Abs(buf[i]));
-            for (int i = 0; i < n; i++) buf[i] = buf[i] / peak * 0.6f;
+            for (int i = 0; i < n; i++) buf[i] = buf[i] / peak * 0.85f;
             return buf;
         }
     }
