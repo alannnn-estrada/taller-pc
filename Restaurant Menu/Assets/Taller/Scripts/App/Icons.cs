@@ -38,6 +38,8 @@ namespace Taller
             }
             return a;
         });
+        public static Sprite Hand => Get("hand", (x, y) =>
+            Max(Max(RoundRect(x, y, 52, 62, 76, 118, 12), RoundRect(x, y, 30, 18, 98, 74, 24)), Max(RoundRect(x, y, 30, 58, 50, 84, 8), RoundRect(x, y, 78, 54, 98, 80, 8))));
         public static Sprite Dot => Get("dot", (x, y) => Disc(x, y, 64, 64, 60));
 
         // ---- shape functions: return alpha 0..1 for a pixel ----

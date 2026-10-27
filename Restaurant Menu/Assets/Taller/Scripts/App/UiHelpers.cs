@@ -16,14 +16,16 @@ namespace Taller
 
         // Workshop palette: warm paper and ink with safety orange, in the spirit of tactile sticker-style game UIs.
         public static readonly Color Navy = Hex(0x1E1B18);   // ink: outlines, shadows and text on bright buttons
-        public static readonly Color Wall = Hex(0x2D4F55);   // workshop wall behind the 3D scene
+        public static Color Wall => Unlocks.Theme.wall;      // workshop wall behind the 3D scene (the player can recolour it)
+        public static float TextScale => new[] { 1f, 1.15f, 1.3f }[Mathf.Clamp(PlayerPrefs.GetInt("taller.text", 0), 0, 2)];
+        public static bool ColorBlind => PlayerPrefs.GetInt("taller.cb", 0) == 1;
         public static readonly Color Panel = Hex(0xF4EBD8);  // paper
         public static readonly Color PanelHi = Hex(0xE6D8B8); // folded paper
         public static readonly Color Line = Hex(0xC9BA97);   // sand: tracks and inactive dots
         public static readonly Color Accent = Hex(0xF26B1D);   // accent: safety orange
         public static readonly Color Amber = Hex(0xFFC23D);  // marker yellow
-        public static readonly Color Red = Hex(0xD6403A);
-        public static readonly Color Green = Hex(0x3FA66A);
+        public static Color Red => ColorBlind ? Hex(0xCC79A7) : Hex(0xD6403A);
+        public static Color Green => ColorBlind ? Hex(0x0072B2) : Hex(0x3FA66A);
         public static readonly Color Blue = Hex(0x2F7FA3);
         public static readonly Color Ink = Hex(0x1E1B18);    // text on paper
         public static readonly Color Muted = Hex(0x6E6354);
@@ -134,7 +136,7 @@ namespace Taller
             var t = go.GetComponent<Text>();
             t.font = F(face);
             t.text = text;
-            t.fontSize = Mathf.RoundToInt(size * (face == Face.Title ? 0.92f : face == Face.Mono ? 1.0f : 1.2f));
+            t.fontSize = Mathf.RoundToInt(size * (face == Face.Title ? 0.92f : face == Face.Mono ? 1.0f : 1.2f * TextScale));
             t.fontStyle = FontStyle.Normal;
             t.color = color;
             t.alignment = anchor;

@@ -43,6 +43,11 @@ namespace Taller
             Haptics.Enabled = PlayerPrefs.GetInt(PrefHaptics, 1) == 1;
             rig.StateChanged += () => Changed?.Invoke();
             rig.Tapped += OnTapped;
+            rig.Gesture += (action, part) => { if (screen == AppScreen.Play && session != null) Perform(action, part); };
+            rig.ScrubDone += OnScrubDone;
+            rig.Egg += OnEgg;
+            ApplyTheme();
+            rig.Orbited += () => { if (!OrbitedOnce) PlayerPrefs.SetInt(PrefOrbited, 1); };
             ShowHome();
         }
 
@@ -62,6 +67,93 @@ namespace Taller
         }
 
         const string PrefHowTo = "taller.howto";
+        const string PrefGuide = "taller.guide";
+
+        // ---- the customer talks while the case goes on ----
+
+        public event Action<string> Said;
+        float nextSpeak;
+        int speakSalt;
+        int lastDone;
+
+        void Speak(Mood mood, bool force = false)
+        {
+            if (level == null || (!force && Time.unscaledTime < nextSpeak)) return;
+            nextSpeak = Time.unscaledTime + 4.5f;
+            Said?.Invoke(Customers.Say(level.number, mood, speakSalt++));
+        }
+
+        IEnumerator SpeakLater(Mood mood, float seconds)
+        {
+            yield return new WaitForSecondsRealtime(seconds);
+            if (screen == AppScreen.Play) Speak(mood, true);
+        }
+
+        // ---- hidden objects ----
+
+        readonly System.Collections.Generic.Dictionary<string, int> eggTaps = new();
+        float lastTitleTap;
+        int titleTaps;
+
+        void OnEgg(string key)
+        {
+            eggTaps.TryGetValue(key, out int n);
+            n++;
+            eggTaps[key] = n;
+            audio.Play("toggle");
+            if (key == "ball")
+            {
+                string[] lines = { "Una bolita roja y blanca. No parece parte del caso.", "Se mueve un poco… sacudida.", "Sacudida… sacudida… ¡clic! ¿Atrapaste algo?" };
+                Toast?.Invoke(lines[(n - 1) % lines.Length], Tone.Info);
+                if (n % lines.Length == 0) { audio.Play("win"); Haptics.Success(); }
+            }
+            else if (key == "cube")
+                Toast?.Invoke(n % 2 == 1 ? "Un cubo con un corazón. Lleva un rato mirándote." : "El pastel es una mentira.", Tone.Info);
+        }
+
+        /// <summary>Seven quick taps on the title.</summary>
+        public void TitleTap()
+        {
+            if (Time.unscaledTime - lastTitleTap > 1.2f) titleTaps = 0;
+            lastTitleTap = Time.unscaledTime;
+            if (++titleTaps < 7) return;
+            titleTaps = 0;
+            audio.Play("win");
+            Haptics.Success();
+            Toast?.Invoke("¡Es peligroso ir solo! Toma esto: un buen par de pinzas.", Tone.Good);
+        }
+
+        // ---- looks and accessibility ----
+
+        public void ApplyTheme()
+        {
+            if (rig != null && rig.tableCamera != null) rig.tableCamera.backgroundColor = Unlocks.Theme.wall;
+        }
+
+        /// <summary>Redraws the PC (home screen only) after the wall colour changes.</summary>
+        public void RebuildPc()
+        {
+            if (screen == AppScreen.Home) pc.Build(new PcSim());
+        }
+
+        public void CycleTextSize()
+        {
+            PlayerPrefs.SetInt("taller.text", (PlayerPrefs.GetInt("taller.text", 0) + 1) % 3);
+        }
+
+        public void ToggleColorBlind() => PlayerPrefs.SetInt("taller.cb", PlayerPrefs.GetInt("taller.cb", 0) == 1 ? 0 : 1);
+        const string PrefOrbited = "taller.orbited";
+
+        /// <summary>The pointing hand: on for the first game, off once level 1 is solved, and always switchable in the settings.</summary>
+        public bool GuideOn => PlayerPrefs.GetInt(PrefGuide, 1) == 1;
+
+        public void SetGuide(bool on)
+        {
+            PlayerPrefs.SetInt(PrefGuide, on ? 1 : 0);
+            Changed?.Invoke();
+        }
+
+        public bool OrbitedOnce => PlayerPrefs.GetInt(PrefOrbited, 0) == 1;
 
         /// <summary>Whether the "how to do it" card shows under the PC when nothing is selected.</summary>
         public bool HowTo => PlayerPrefs.GetInt(PrefHowTo, 1) == 1;
@@ -73,6 +165,38 @@ namespace Taller
         }
 
         public void Refresh() => Changed?.Invoke();
+
+        // ---- cleaning by rubbing the part with a finger ----
+
+        CleanTool scrubTool;
+
+        public bool Scrubbing => rig.scrubPart.HasValue;
+
+        public PartId? ScrubPart => rig.scrubPart;
+
+        public float ScrubProgress => rig.scrubProgress;
+
+        /// <summary>A right tool starts the rubbing; a wrong one is judged at once so the player sees why it fails.</summary>
+        public void CleanWith(PartId part, CleanTool tool)
+        {
+            if (!Session.JudgeTool(part, tool).ok) { Perform(ActionId.Clean, part, (int)tool); return; }
+            scrubTool = tool;
+            rig.BeginScrub(part);
+            audio.Play("whoosh");
+            Changed?.Invoke();
+        }
+
+        public void CancelScrub()
+        {
+            rig.EndScrub();
+            Changed?.Invoke();
+        }
+
+        void OnScrubDone(PartId part)
+        {
+            rig.EndScrub();
+            Perform(ActionId.Clean, part, (int)scrubTool);
+        }
 
         /// <summary>Camera shortcut: 0 glass side, 1 front, 2 back.</summary>
         public void ShowView(int index)
@@ -148,6 +272,10 @@ namespace Taller
         public void StartPlay()
         {
             session = new Session(level);
+            lastDone = 0;
+            StartCoroutine(SpeakLater(Mood.Start, 1.4f));
+            pc.wallpaper = level.number;
+            ApplyTheme();
             levelStart = Time.realtimeSinceStartup;
             selected = null;
             bootedOnce = false;
@@ -195,6 +323,12 @@ namespace Taller
             Perform(action, selected.Value, arg);
         }
 
+        static readonly System.Collections.Generic.HashSet<ActionId> Sparky = new()
+        {
+            ActionId.Plug, ActionId.Connect, ActionId.Reseat, ActionId.RamPress, ActionId.DiskInsert, ActionId.DiskScrew, ActionId.DiskConnect,
+            ActionId.VideoToGpu, ActionId.CoolerMount, ActionId.PowerOn,
+        };
+
         static readonly System.Collections.Generic.HashSet<ActionId> Closing = new()
         {
             ActionId.OpenPanel, ActionId.ClosePanel, ActionId.Unplug, ActionId.Plug, ActionId.Ground, ActionId.SwitchOn, ActionId.SwitchOff,
@@ -206,6 +340,8 @@ namespace Taller
             var o = session.Do(action, part, arg);
             lastOutcome = o;
             audio.Play(o.sfx);
+            if (o.tone == Tone.Good) { if (action == ActionId.Clean) pc.Dust(part); else if (Sparky.Contains(action)) pc.Spark(part); }
+            if (o.tone == Tone.Bad) rig.Shake(0.012f, 0.3f);
             if (o.tone == Tone.Bad) Haptics.Error();
             else if (o.warning != null) Haptics.Pulse(90);
             else if (o.tone != Tone.Info) Haptics.Tap(18);
@@ -224,6 +360,10 @@ namespace Taller
             if (o.warning != null) StartCoroutine(DelayedToast(o.warning, Tone.Warn, 1.4f));
             Acted?.Invoke(o);
             if (o.won) StartCoroutine(FinishAfter(2.6f));
+            if (o.booted && !o.boot.Good) Speak(Mood.BootBad);
+            else if (o.tone == Tone.Bad || (o.tone == Tone.Warn && o.warning == null)) Speak(Mood.Wrong);
+            else if (o.tone == Tone.Good && session.TasksDone > lastDone) Speak(Mood.Good);
+            lastDone = session.TasksDone;
             // One-shot actions finish with the part: close its sheet and pull the camera back. Multi-step jobs keep it open.
             if (o.tone == Tone.Good && selected.HasValue && Closing.Contains(action)) Select(null);
             Changed?.Invoke();
@@ -244,6 +384,7 @@ namespace Taller
             if (s != null && s.won)
             {
                 PlayerPrefs.SetInt(PrefStars + level.number, Mathf.Max(Stars(level.number), s.stars));
+                if (level.number == 1) PlayerPrefs.SetInt(PrefGuide, 0);
                 PlayerPrefs.Save();
                 Metrics.Add(new LevelRecord
                 {
@@ -259,6 +400,8 @@ namespace Taller
             for (int i = 1; i <= Levels.All.Length; i++) PlayerPrefs.DeleteKey(PrefStars + i);
             PlayerPrefs.DeleteKey(PrefTutorial);
             PlayerPrefs.DeleteKey(PrefHowTo);
+            PlayerPrefs.DeleteKey(PrefGuide);
+            PlayerPrefs.DeleteKey(PrefOrbited);
             tutorialSeen = false;
             PlayerPrefs.Save();
             Changed?.Invoke();

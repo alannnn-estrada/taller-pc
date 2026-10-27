@@ -10,7 +10,11 @@ namespace Taller
     public partial class TallerUi
     {
         // HUD pieces
-        RectTransform taskStrip, taskPips;
+        RectTransform taskStrip, taskPips, scrubBar, scrubFill, bubble, bubbleAvatar;
+        CanvasGroup bubbleGroup;
+        Text bubbleText, bubbleInitial;
+        Coroutine bubbleRun;
+        Text scrubText;
         Text taskLabel, taskText, taskBadge;
         Text levelTag, levelTitle, scoreText, powerLabel, tempText, arText, hintCostText, goalsLabel;
         Image arIcon, powerIcon, tempFill;
@@ -165,6 +169,50 @@ namespace Taller
                 Le(v.gameObject, 112, 68);
             }
 
+            // the customer talks
+            bubble = Box(sf, "CustomerBubble", Panel, UiKit.Rounded, 26);
+            Sticker(bubble.GetComponent<Image>(), 4f, 6f);
+            bubble.anchorMin = new Vector2(0, 0);
+            bubble.anchorMax = new Vector2(1, 0);
+            bubble.pivot = new Vector2(0.5f, 0);
+            bubble.offsetMin = new Vector2(24, 400);
+            bubble.offsetMax = new Vector2(-24, 520);
+            bubbleGroup = bubble.gameObject.AddComponent<CanvasGroup>();
+            bubbleGroup.alpha = 0f;
+            bubbleGroup.blocksRaycasts = false;
+            HGroup(bubble, 18, new RectOffset(16, 22, 12, 12), TextAnchor.MiddleLeft);
+            bubbleAvatar = Box(bubble, "Avatar", Accent, UiKit.Rounded, 16);
+            Sticker(bubbleAvatar.GetComponent<Image>(), 3.5f, 0f);
+            Le(bubbleAvatar.gameObject, 84, 84);
+            bubbleInitial = Txt(bubbleAvatar, "", 54, Ink, TextAnchor.MiddleCenter, Face.Title);
+            Stretch(bubbleInitial.rectTransform);
+            bubbleText = Txt(bubble, "", 34, Ink, TextAnchor.MiddleLeft, Face.BodyBold);
+            bubbleText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            bubbleText.resizeTextForBestFit = true;
+            bubbleText.resizeTextMinSize = 20;
+            bubbleText.resizeTextMaxSize = 40;
+            Le(bubbleText.gameObject, -1, 96, 1);
+
+            // rubbing progress while cleaning with a finger
+            scrubBar = Box(sf, "ScrubBar", Panel, UiKit.Rounded, 24);
+            Sticker(scrubBar.GetComponent<Image>(), 4f, 7f);
+            TopBar(scrubBar, -400, 150, 40);
+            HGroup(scrubBar, 16, new RectOffset(26, 16, 14, 14), TextAnchor.MiddleLeft);
+            var scrubCol = Node("Col", scrubBar);
+            Le(scrubCol.gameObject, -1, -1, 1);
+            VGroup(scrubCol, 8, null, TextAnchor.MiddleLeft);
+            scrubText = Txt(scrubCol, "", 32, Ink, TextAnchor.MiddleLeft, Face.BodyBold);
+            var scrubTrack = Box(scrubCol, "Track", Line, UiKit.Rounded, 12);
+            Sticker(scrubTrack.GetComponent<Image>(), 3f, 0f);
+            Le(scrubTrack.gameObject, -1, 30);
+            scrubFill = Box(scrubTrack, "Fill", Green, UiKit.Rounded, 12);
+            scrubFill.anchorMin = Vector2.zero;
+            scrubFill.anchorMax = new Vector2(0.02f, 1f);
+            scrubFill.offsetMin = scrubFill.offsetMax = Vector2.zero;
+            var scrubCancel = Btn(scrubBar, "ScrubCancel", "", 26, PanelHi, Ink, 18, () => app.CancelScrub(), Icons.Close);
+            Le(scrubCancel.gameObject, 84, 84);
+            scrubBar.gameObject.SetActive(false);
+
             // part sheet
             sheet = Box(s.rt, "Sheet", Glass, UiKit.Rounded, 36);
             Sticker(sheet.GetComponent<Image>(), 5f, 10f);
@@ -247,6 +295,8 @@ namespace Taller
                 arText.text = "No se pudo iniciar la cámara AR (" + app.rig.ArError + "). Revisa el permiso de cámara.";
 
             BuildChips(sim);
+            scrubBar.gameObject.SetActive(app.Scrubbing);
+            if (app.Scrubbing) scrubText.text = "Pasa el dedo sobre " + PartInfo.Name(app.ScrubPart.Value).ToLowerInvariant() + " para limpiarlo";
             goalsLabel.text = "Tareas " + session.TasksDone + "/" + session.Tasks.Length;
             var current = app.CurrentTaskDef;
             int doneCount = session.TasksDone;
@@ -269,6 +319,10 @@ namespace Taller
         void UpdatePlay()
         {
             if (app == null || app.screen != AppScreen.Play || app.session == null) return;
+            if (app.Scrubbing) scrubFill.anchorMax = new Vector2(Mathf.Max(0.02f, app.ScrubProgress), 1f);
+            float bubbleY = dockHeight + BottomInset() + (sheet.gameObject.activeSelf ? sheet.rect.height + 14f : 0f) + 26f;
+            bubble.offsetMin = new Vector2(24, bubbleY);
+            bubble.offsetMax = new Vector2(-24, bubbleY + 120f);
             var sim = app.session.sim;
             if (sim.running)
             {
@@ -453,9 +507,28 @@ namespace Taller
 
         // ---- toast and boot card ----
 
+        void ShowBubble(string text)
+        {
+            if (app.screen != AppScreen.Play || bubble == null) return;
+            var def = app.level;
+            bubbleAvatar.GetComponent<Image>().color = Hex2(def.customerColor);
+            bubbleInitial.text = def.customerName.Substring(0, 1);
+            bubbleText.text = text;
+            if (bubbleRun != null) StopCoroutine(bubbleRun);
+            bubbleRun = StartCoroutine(BubbleRoutine());
+        }
+
+        IEnumerator BubbleRoutine()
+        {
+            StartCoroutine(UiAnim.Pop(bubble, 0.9f, 0.3f));
+            yield return UiAnim.Fade(bubbleGroup, 1f, 0.2f);
+            yield return new WaitForSecondsRealtime(4.2f);
+            yield return UiAnim.Fade(bubbleGroup, 0f, 0.4f);
+        }
+
         void ShowToast(string text, Tone tone)
         {
-            if (app.screen != AppScreen.Play && app.screen != AppScreen.Levels) return;
+            if (app.screen != AppScreen.Play && app.screen != AppScreen.Levels && app.screen != AppScreen.Home) return;
             toastText.text = text;
             toastBar.color = ToneColor(tone);
             if (toastRun != null) StopCoroutine(toastRun);

@@ -12,6 +12,9 @@
 4. **Reparar:** toca una pieza de la PC para ver qué es y qué puedes hacer con ella.
    - Las etiquetas de arriba (corriente, estática, panel, encendido) son botones.
    - La franja amarilla muestra la tarea actual; *Tareas* abre la lista completa con casillas tachadas al terminar.
+   - Puedes **arrastrar**: el cable de corriente (para desconectarlo), la tapa lateral, la memoria RAM y el disco hacia su lugar. Para limpiar, frota con el dedo sobre el polvo.
+   - En el primer caso una mano te guía; se apaga en Ajustes (*Mano que te guía*).
+   - El cliente comenta lo que pasa con globos de texto y reacciona al final.
    - Si te atoras: *Pista* (cuesta 5, 10 o 15 puntos), *Mostrar* (te lleva a la pieza) o *Hazlo por mí* (cuesta 10 puntos).
 5. **Probar:** pulsa *Encender* y lee el resultado. Con la PC funcionando termina el caso.
 6. **Resultado:** estrellas según el puntaje (3 con 85 o más, 2 con 60 o más), y un resumen de lo aprendido.
@@ -29,7 +32,10 @@
 4. Gira con un dedo, acerca con dos. Vuelve al modo mesa con el mismo botón.
 
 ## Ajustes
-El botón del engrane (inicio o pausa) activa o apaga los efectos de sonido, la música y la vibración.
+El botón del engrane (inicio o pausa) activa o apaga los efectos de sonido, la música y la vibración, la ayuda «Cómo hacerlo» y la mano guía. También cambia el **tamaño del texto** (normal, grande, muy grande), el **modo daltónico** (rojo y verde se cambian por rosa y azul) y los **colores del taller**.
+
+## Tu taller
+Cada estrella ganada llena el taller: planta (3), taza (6), lámpara (9), herramientas (12), cubo (15) y trofeo (21). Con 6, 12 y 18 estrellas se abren nuevos colores de pared. En *Mis resultados* aparece la lista. Si la PC ya funciona, el monitor muestra el fondo de pantalla de cada cliente. Hay objetos escondidos en el taller: no es obligatorio encontrarlos.
 
 ## Resultados
 El botón de estrellas del inicio abre la pantalla de resultados: progreso, confianza antes y después, cómo juegas (casos sin ayuda, fallos de seguridad, tiempo), cada caso e insignias. Para evaluadores, al final están *Exportar datos* (CSV al portapapeles) y *Nuevo participante* (borra todo).

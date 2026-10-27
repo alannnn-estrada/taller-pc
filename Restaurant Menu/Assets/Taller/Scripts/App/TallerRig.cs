@@ -177,6 +177,11 @@ namespace Taller
             var dir = new Vector3(Mathf.Sin(ry) * Mathf.Cos(rp), Mathf.Sin(rp), Mathf.Cos(ry) * Mathf.Cos(rp));
             tableCamera.transform.position = shifted + dir * distance;
             tableCamera.transform.LookAt(shifted);
+            if (shakeLeft > 0f)
+            {
+                shakeLeft -= Time.unscaledDeltaTime;
+                tableCamera.transform.position += UnityEngine.Random.insideUnitSphere * shakeAmp * Mathf.Clamp01(shakeLeft / Mathf.Max(shakeTime, 0.01f));
+            }
         }
 
         // ---- input ----
@@ -213,6 +218,8 @@ namespace Taller
                 pressPos = pos;
                 pressTime = Time.unscaledTime;
                 startedOnUi = OverUi();
+                dragActive = false;
+                dragKind = startedOnUi || scrubPart.HasValue ? DragKind.None : FindHandle(pos);
             }
             if (pressing && !startedOnUi && pointer.press.isPressed)
             {
@@ -220,21 +227,139 @@ namespace Taller
                 if (!dragged && Vector2.Distance(pos, pressPos) > Mathf.Max(14f, Screen.dpi * 0.07f)) dragged = true;
                 if (dragged)
                 {
-                    if (Mode == ViewMode.Table)
+                    if (scrubPart.HasValue) ScrubMove(pos, delta);
+                    else if (dragKind != DragKind.None) CarryMove(pos);
+                    else if (Mode == ViewMode.Table)
                     {
                         goal.yaw -= delta.x * 0.3f;
                         goal.pitch = Mathf.Clamp(goal.pitch + delta.y * 0.2f, -4f, 78f);
                         yaw = goal.yaw;
                         pitch = goal.pitch;
+                        Orbited?.Invoke();
                     }
-                    else arYaw -= delta.x * 0.4f;
+                    else { arYaw -= delta.x * 0.4f; Orbited?.Invoke(); }
                 }
             }
             if (pressing && pointer.press.wasReleasedThisFrame)
             {
                 pressing = false;
-                if (!startedOnUi && !dragged && Time.unscaledTime - pressTime < 0.6f) Pick(pos);
+                if (dragActive) CarryEnd();
+                else if (!startedOnUi && !dragged && Time.unscaledTime - pressTime < 0.6f) Pick(pos);
             }
+        }
+
+        // ---- carrying and scrubbing ----
+
+        public event Action<ActionId, PartId> Gesture;
+        public event Action<PartId> ScrubDone;
+        public event Action Orbited;
+        public event Action<string> Egg;
+
+        /// <summary>True when the camera (or the model on the marker) shows the back of the case.</summary>
+        public bool ViewIsRear => Mode == ViewMode.Table
+            ? Mathf.Abs(Mathf.DeltaAngle(yaw, -88f)) < 55f
+            : Mathf.Abs(Mathf.DeltaAngle(arYaw, 270f)) < 55f;
+
+        public PartId? scrubPart;
+        public float scrubProgress;
+        DragKind dragKind;
+        bool dragActive;
+        Plane dragPlane;
+        Vector3 dragPoint;
+        float nextPuff;
+        float shakeLeft, shakeTime, shakeAmp;
+
+        Camera ActiveCamera => Mode == ViewMode.Table ? tableCamera : arCamera;
+
+        public void Shake(float amplitude, float seconds)
+        {
+            shakeAmp = amplitude;
+            shakeTime = shakeLeft = seconds;
+        }
+
+        DragKind FindHandle(Vector2 screen)
+        {
+            var ray = ActiveCamera.ScreenPointToRay(screen);
+            float scale = Mathf.Max(holder.lossyScale.x, 0.01f);
+            var hits = Physics.SphereCastAll(ray, 0.012f * scale, 20f);
+            if (hits.Length == 0) return DragKind.None;
+            Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+            float limit = hits[0].distance + 0.06f * scale;
+            foreach (var h in hits)
+            {
+                if (h.distance > limit) break;
+                var handle = h.collider.GetComponentInParent<DragHandle>();
+                if (handle != null && pc.CanDrag(handle.kind)) return handle.kind;
+            }
+            return DragKind.None;
+        }
+
+        void CarryMove(Vector2 screen)
+        {
+            var cam = ActiveCamera;
+            var ray = cam.ScreenPointToRay(screen);
+            if (!dragActive)
+            {
+                dragActive = true;
+                var anchor = pc.DragAnchor(dragKind);
+                dragPlane = pc.DragOnFloorPlane(dragKind) ? new Plane(pc.root.up, anchor) : new Plane(-cam.transform.forward, anchor);
+                Haptics.Tap(14);
+            }
+            if (dragPlane.Raycast(ray, out float d))
+            {
+                dragPoint = ray.GetPoint(d);
+                pc.DragMove(dragKind, dragPoint);
+            }
+        }
+
+        void CarryEnd()
+        {
+            var result = pc.DragEnd(dragKind, dragPoint);
+            dragActive = false;
+            dragKind = DragKind.None;
+            if (result.HasValue) Gesture?.Invoke(result.Value.action, result.Value.part);
+        }
+
+        public void BeginScrub(PartId part)
+        {
+            scrubPart = part;
+            scrubProgress = 0f;
+            pc.scrubPart = part;
+            pc.scrubProgress = 0f;
+        }
+
+        public void EndScrub()
+        {
+            scrubPart = null;
+            scrubProgress = 0f;
+            pc.scrubPart = null;
+            pc.scrubProgress = 0f;
+        }
+
+        bool ScrubTarget(PartId id) => scrubPart.HasValue && (id == scrubPart.Value
+            || (scrubPart.Value == PartId.CpuFan && id == PartId.CpuCooler) || (scrubPart.Value == PartId.CpuCooler && id == PartId.CpuFan));
+
+        void ScrubMove(Vector2 screen, Vector2 delta)
+        {
+            var ray = ActiveCamera.ScreenPointToRay(screen);
+            float scale = Mathf.Max(holder.lossyScale.x, 0.01f);
+            bool over = false;
+            Vector3 point = default;
+            foreach (var h in Physics.SphereCastAll(ray, 0.012f * scale, 20f))
+            {
+                var part = h.collider.GetComponentInParent<PcPart>();
+                if (part != null && ScrubTarget(part.id)) { over = true; point = h.point; break; }
+            }
+            if (!over) return;
+            scrubProgress = Mathf.Clamp01(scrubProgress + delta.magnitude / (Screen.height * 0.9f));
+            pc.scrubProgress = scrubProgress;
+            if (Time.unscaledTime > nextPuff)
+            {
+                nextPuff = Time.unscaledTime + 0.09f;
+                pc.PuffAtWorld(point);
+                Haptics.Tap(5);
+            }
+            if (scrubProgress >= 1f && scrubPart.HasValue) ScrubDone?.Invoke(scrubPart.Value);
         }
 
         void Zoom(float factor)
@@ -249,6 +374,7 @@ namespace Taller
 
         void Pick(Vector2 screen)
         {
+            if (scrubPart.HasValue) return;
             var cam = Mode == ViewMode.Table ? tableCamera : arCamera;
             var ray = cam.ScreenPointToRay(screen);
             PartId? hit = null;
@@ -259,6 +385,8 @@ namespace Taller
                 Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
                 float limit = hits[0].distance + 0.06f * scale;
                 int best = int.MinValue;
+                var egg = hits[0].collider.GetComponentInParent<EasterEgg>();
+                if (egg != null) { Egg?.Invoke(egg.key); return; }
                 foreach (var h in hits)
                 {
                     if (h.distance > limit) break;

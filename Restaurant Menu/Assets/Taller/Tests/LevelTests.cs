@@ -328,6 +328,14 @@ namespace Taller.Tests
         }
 
         [Test]
+        public void EveryCustomerHasALineForEveryMood()
+        {
+            for (int level = 1; level <= Levels.All.Length; level++)
+                foreach (Mood mood in System.Enum.GetValues(typeof(Mood)))
+                    Assert.IsNotEmpty(Customers.Say(level, mood, 0), level + " " + mood);
+        }
+
+        [Test]
         public void HelpIsCounted()
         {
             var s = Start(1);

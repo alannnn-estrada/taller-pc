@@ -175,7 +175,22 @@ namespace Taller
             BadgeTile(grid, Icons.Shield, "Seguro", solved > 0 && latest.All(r => r.faults == 0));
             BadgeTile(grid, Icons.Eye, "Sin trampas", Metrics.Records.Any(r => r.Unaided && r.stars == 3));
             BadgeTile(grid, Icons.Bulb, "Rápido", Metrics.Records.Any(r => r.seconds < 180f));
-            BadgeTile(grid, Icons.Star, "Experto", solved == total);
+            BadgeTile(grid, Icons.Star, "Maestro", solved == total);
+
+            // the workshop fills up with stars
+            var shop = StatCard("TU TALLER", 0.2f);
+            foreach (var item in Unlocks.Items)
+            {
+                bool has = stars >= item.stars;
+                var line = Node("Item", shop);
+                Le(line.gameObject, -1, 64);
+                HGroup(line, 16, null, TextAnchor.MiddleLeft, false, false);
+                Icon(line, has ? Icons.Check : Icons.Lock, has ? Green : Muted, 40);
+                Le(Txt(line, item.name, 34, has ? Ink : Muted, TextAnchor.MiddleLeft, Face.BodyBold).gameObject, -1, -1, 1);
+                Txt(line, has ? "en tu taller" : item.stars + " ★", 24, Muted, TextAnchor.MiddleRight, Face.Mono);
+            }
+            var colours = Btn(shop, "ThemesBtn", "Colores del taller", 32, Amber, Ink, 26, ShowThemes, null, Face.BodyBold);
+            Le(colours.gameObject, -1, 92);
 
             // evaluator tools, kept out of the way
             var tools = Node("Tools", statsBody);

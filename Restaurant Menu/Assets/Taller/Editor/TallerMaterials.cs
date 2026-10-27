@@ -34,6 +34,17 @@ public static class TallerMaterials
         Save(alpha);
 
         Save(Create("TGlass", "Taller/Glass"));
+
+        var fx = Create("TFx", "Universal Render Pipeline/Particles/Unlit");
+        fx.SetFloat("_Surface", 1);
+        fx.SetFloat("_Blend", 0);
+        fx.SetFloat("_SrcBlend", 5);
+        fx.SetFloat("_DstBlend", 10);
+        fx.SetFloat("_ZWrite", 0);
+        fx.SetOverrideTag("RenderType", "Transparent");
+        fx.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        fx.renderQueue = 3000;
+        Save(fx);
         AssetDatabase.SaveAssets();
         Debug.Log("Taller: materials built in " + Folder);
     }

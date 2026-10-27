@@ -24,6 +24,7 @@ namespace Taller
         class FanRig
         {
             public Transform rotor;
+            public PartId part;
             public float speed;
             public float rpm = 900f;
             public Func<float> dust;
@@ -46,6 +47,7 @@ namespace Taller
             public float lift = 0.03f;
             public Func<float> target;
             public MeshCollider touch;
+            public Vector3? drag;
         }
 
         readonly List<FanRig> fans = new();
@@ -54,6 +56,13 @@ namespace Taller
         readonly List<Renderer> rgb = new();
         MaterialPropertyBlock ledBlock;
 
+        Fx fx;
+        Vector3? panelDrag, ramDrag, diskDrag;
+        CableRig powerRig;
+        Transform plugT;
+        readonly Dictionary<PartId, Vector3> anchors = new();
+        public PartId? scrubPart;
+        public float scrubProgress;
         Transform diskHand, diskMounted;
         GameObject diskScrews;
         CableRig diskCable;
@@ -162,7 +171,8 @@ namespace Taller
                 }
             }
             else lit = false;
-            var rig = new FanRig { rotor = rotor, dust = dust, spins = spins, rpm = rpm };
+            var owner = fan.GetComponentInParent<PcPart>();
+            var rig = new FanRig { rotor = rotor, dust = dust, spins = spins, rpm = rpm, part = owner != null ? owner.id : PartId.Chassis };
             if (lit)
                 for (int i = 0; i < 12; i++)
                 {
@@ -203,9 +213,9 @@ namespace Taller
         void UpdateCable(CableRig c, float dt, bool force = false)
         {
             c.t = Mathf.MoveTowards(c.t, c.target(), dt * 2.4f);
-            if (!force && Mathf.Abs(c.t - c.lastT) < 1e-4f) return;
+            if (!force && !c.drag.HasValue && Mathf.Abs(c.t - c.lastT) < 1e-4f) return;
             c.lastT = c.t;
-            var e = Vector3.Lerp(c.loose, c.plugged, Smooth(c.t)) + Vector3.up * Mathf.Sin(c.t * Mathf.PI) * c.lift;
+            var e = c.drag ?? Vector3.Lerp(c.loose, c.plugged, Smooth(c.t)) + Vector3.up * Mathf.Sin(c.t * Mathf.PI) * c.lift;
             var ctrl = c.head.Concat(new[] { e }).ToArray();
             if (c.mesh != null) Destroy(c.mesh);
             c.mesh = Gen.Tube(Gen.Curve(ctrl, 6), c.radius, 6);
@@ -237,6 +247,10 @@ namespace Taller
             MakeMaterials();
             root = new GameObject("PC").transform;
             root.SetParent(transform, false);
+            fx = new Fx(root);
+            panelDrag = ramDrag = diskDrag = null;
+            scrubPart = null;
+            scrubProgress = 0f;
 
             var lightGo = new GameObject("InnerLight", typeof(Light));
             lightGo.transform.SetParent(root, false);
@@ -310,11 +324,11 @@ namespace Taller
         void BuildHotspots()
         {
             hotspots.Clear();
+            anchors.Clear();
             var mat = Gen.Alpha(RingTexture());
             int index = 0;
             foreach (var part in parts.Values)
             {
-                if (part.id is PartId.Monitor or PartId.Motherboard or PartId.Psu) continue;
                 Vector3 at;
                 if (part.id == PartId.Chassis) at = new Vector3(0.15f, 0.468f, 0.06f);
                 else if (part.id == PartId.SidePanel) at = Vector3.zero;
@@ -324,6 +338,8 @@ namespace Taller
                     if (col == null) continue;
                     at = root.InverseTransformPoint(col.bounds.center);
                 }
+                anchors[part.id] = at;
+                if (part.id is PartId.Monitor or PartId.Motherboard or PartId.Psu) continue;
                 var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
                 Destroy(quad.GetComponent<Collider>());
                 quad.name = "Hotspot_" + part.id;
@@ -369,23 +385,31 @@ namespace Taller
             Gen.Box(strip, "Switch", new Vector3(0.3f, 0.5f, 0.52f), new Vector3(0.1f, 0.12f, 0.05f), Gen.Mat(Gen.Hex(0xd7413f), 0f, 0.3f, 0.6f));
         }
 
-        static Texture2D pegTexture;
+        static readonly Dictionary<string, Texture2D> PegTextures = new();
 
-        static Texture2D PegTexture()
+        static Texture2D PegTexture(WallTheme theme)
         {
-            if (pegTexture != null) return pegTexture;
+            if (PegTextures.TryGetValue(theme.name, out var cached) && cached != null) return cached;
             const int N = 256, step = 16;
-            var tex = new Texture2D(N, N, TextureFormat.RGBA32, true) { name = "Pegboard", wrapMode = TextureWrapMode.Repeat };
-            var bg = Gen.Hex(0x3b6a70);
-            var hole = Gen.Hex(0x1f3d42);
+            var tex = new Texture2D(N, N, TextureFormat.RGBA32, true) { name = "Pegboard" + theme.name, wrapMode = TextureWrapMode.Repeat };
             for (int y = 0; y < N; y++)
                 for (int x = 0; x < N; x++)
                 {
                     float dx = (x % step) - step / 2f + 0.5f, dy = (y % step) - step / 2f + 0.5f;
-                    tex.SetPixel(x, y, dx * dx + dy * dy < 7f ? hole : bg);
+                    tex.SetPixel(x, y, dx * dx + dy * dy < 7f ? theme.pegHole : theme.pegBase);
                 }
             tex.Apply();
-            return pegTexture = tex;
+            return PegTextures[theme.name] = tex;
+        }
+
+        public int wallpaper = 1;
+        Transform wallpaperQuad;
+
+        void Egg(Transform t, string key, Vector3 size)
+        {
+            var box = t.gameObject.AddComponent<BoxCollider>();
+            box.size = size;
+            t.gameObject.AddComponent<EasterEgg>().key = key;
         }
 
         void BuildDecor()
@@ -394,8 +418,8 @@ namespace Taller
             var wg = new GameObject("WallGroup").transform;
             wg.SetParent(d, false);
             wallGroup = wg.gameObject;
-            // Workshop wall with a pegboard, a shelf and some props.
-            var wallMat = Gen.Mat(Color.white, 0f, 0.15f, 0f, PegTexture());
+            // Workshop wall with a pegboard, a shelf and some props; the wall colour is the player's choice.
+            var wallMat = Gen.Mat(Color.white, 0f, 0.15f, 0f, PegTexture(Unlocks.Theme));
             var wall = Gen.Box(wg, "Wall", new Vector3(-0.25f, 0.62f, -0.6f), new Vector3(3.2f, 1.25f, 0.03f), wallMat);
             wall.GetComponent<Renderer>().material.mainTextureScale = new Vector2(24f, 9f);
             Gen.Box(wg, "Baseboard", new Vector3(-0.25f, 0.025f, -0.578f), new Vector3(3.2f, 0.05f, 0.014f), Gen.Mat(Gen.Hex(0xe8dcc0), 0f, 0.3f));
@@ -413,18 +437,38 @@ namespace Taller
                 Gen.Box(wg, "Wrench" + i, new Vector3(x, 0.78f - i * 0.01f, -0.58f), new Vector3(0.025f, 0.22f - i * 0.02f, 0.012f), steelMat);
                 Gen.Cyl(wg, "WrenchHead" + i, new Vector3(x, 0.89f - i * 0.02f, -0.58f), 0.06f, 0.012f, steelMat, Quaternion.Euler(90, 0, 0));
             }
-            // Desk lamp.
-            var lamp = Gen.Mat(Gen.Hex(0xF26B1D), 0.2f, 0.4f);
-            Gen.Cyl(d, "LampBase", new Vector3(0.88f, 0.01f, -0.28f), 0.12f, 0.02f, black);
-            Gen.Cyl(d, "LampArm1", new Vector3(0.88f, 0.15f, -0.28f), 0.012f, 0.28f, lamp);
-            var arm2 = Gen.Cyl(d, "LampArm2", new Vector3(0.82f, 0.29f, -0.28f), 0.012f, 0.18f, lamp, Quaternion.Euler(0, 0, 70));
-            Gen.Cyl(d, "LampHead", new Vector3(0.74f, 0.27f, -0.28f), 0.09f, 0.07f, lamp, Quaternion.Euler(0, 0, 20));
-            _ = arm2;
+            // Things that arrive as the player earns stars.
+            if (Unlocks.Has("lamp"))
+            {
+                var lamp = Gen.Mat(Gen.Hex(0xF26B1D), 0.2f, 0.4f);
+                Gen.Cyl(d, "LampBase", new Vector3(0.88f, 0.01f, -0.28f), 0.12f, 0.02f, black);
+                Gen.Cyl(d, "LampArm1", new Vector3(0.88f, 0.15f, -0.28f), 0.012f, 0.28f, lamp);
+                Gen.Cyl(d, "LampArm2", new Vector3(0.82f, 0.29f, -0.28f), 0.012f, 0.18f, lamp, Quaternion.Euler(0, 0, 70));
+                Gen.Cyl(d, "LampHead", new Vector3(0.74f, 0.27f, -0.28f), 0.09f, 0.07f, lamp, Quaternion.Euler(0, 0, 20));
+            }
+            if (Unlocks.Has("trophy"))
+            {
+                var gold = Gen.Mat(Gen.Hex(0xE6B422), 1f, 0.8f);
+                Gen.Cyl(d, "TrophyBase", new Vector3(0.34f, 0.01f, -0.42f), 0.09f, 0.02f, gold);
+                Gen.Cyl(d, "TrophyStem", new Vector3(0.34f, 0.05f, -0.42f), 0.014f, 0.06f, gold);
+                Gen.Cyl(d, "TrophyCup", new Vector3(0.34f, 0.105f, -0.42f), 0.07f, 0.05f, gold);
+            }
+            if (Unlocks.Has("cube"))
+            {
+                var cube = Gen.Box(wg, "CompanionCube", new Vector3(0.54f, 0.665f, -0.5f), new Vector3(0.06f, 0.06f, 0.06f), Gen.Mat(Gen.Hex(0xB9BEC6), 0.2f, 0.4f));
+                Gen.Box(cube, "Heart", new Vector3(0f, 0f, 0.505f), new Vector3(0.38f, 0.38f, 0.02f), Gen.Mat(Gen.Hex(0xE9788A), 0f, 0.4f, 0.4f));
+                Egg(cube, "cube", Vector3.one * 1.3f);
+            }
+            // A small red-and-white ball that nobody mentions.
+            var ball = Gen.Ball(d, "Ball", new Vector3(-0.93f, 0.0125f, -0.3f), 0.05f, Gen.Mat(Gen.Hex(0xD6403A), 0f, 0.7f));
+            Gen.Cyl(ball, "Band", Vector3.zero, 1.01f, 0.1f, Gen.Mat(Gen.Hex(0xF4EBD8), 0f, 0.5f));
+            Gen.Ball(ball, "Button", new Vector3(0f, 0f, 0.5f), 0.22f, Gen.Mat(Color.white, 0f, 0.5f));
+            Egg(ball, "ball", Vector3.one * 1.4f);
 
             // Real props from Sketchfab (CC BY), see the credits.
-            ModelKit.Place("plant", d, new Vector3(0.75f, 0.17f, -0.36f), Quaternion.Euler(-90, 0, 0), new Vector3(0.22f, 0.34f, 0.22f));
-            ModelKit.Place("mug", d, new Vector3(-0.38f, 0.045f, 0.2f), Quaternion.Euler(-90, 0, 0), new Vector3(0.09f, 0.09f, 0.09f));
-            ModelKit.Place("tools", d, new Vector3(0.62f, 0.006f, 0.3f), Quaternion.Euler(-90, 0, 0), new Vector3(0.34f, 0.012f, 0.22f));
+            if (Unlocks.Has("plant")) ModelKit.Place("plant", d, new Vector3(0.75f, 0.17f, -0.36f), Quaternion.Euler(-90, 0, 0), new Vector3(0.22f, 0.34f, 0.22f));
+            if (Unlocks.Has("mug")) ModelKit.Place("mug", d, new Vector3(-0.38f, 0.045f, 0.2f), Quaternion.Euler(-90, 0, 0), new Vector3(0.09f, 0.09f, 0.09f));
+            if (Unlocks.Has("tools")) ModelKit.Place("tools", d, new Vector3(0.62f, 0.006f, 0.3f), Quaternion.Euler(-90, 0, 0), new Vector3(0.34f, 0.012f, 0.22f));
             ModelKit.Place("keyboard", d, new Vector3(-0.78f, 0.012f, 0.0f), Quaternion.Euler(-90, 0, 0), new Vector3(0.44f, 0.024f, 0.15f), "keyboard", true);
         }
 
@@ -467,6 +511,10 @@ namespace Taller
                 foreach (var sy in new[] { -1f, 1f })
                     Gen.Cyl(panel, "Screw", new Vector3(sx * (pw / 2f - bw / 2f), sy * (ph / 2f - bw / 2f), 0.0035f), 0.008f, 0.002f, steel, Quaternion.Euler(90, 0, 0));
             panelCollider = Col(panel, Vector3.zero, new Vector3(pw, ph, 0.014f));
+            // an orange grip: pull it to take the panel off, or carry the panel by it back to the case
+            var grip = Gen.Box(panel, "Grip", new Vector3(pw / 2f - 0.08f, ph / 2f - bw / 2f, 0.009f), new Vector3(0.07f, 0.016f, 0.012f), Gen.Mat(Gen.Hex(0xF26B1D), 0f, 0.4f, 0.25f));
+            Col(grip, Vector3.zero, new Vector3(2.2f, 4f, 4f));
+            grip.gameObject.AddComponent<DragHandle>().kind = DragKind.Panel;
         }
 
         void BuildBoard()
@@ -500,7 +548,7 @@ namespace Taller
             var t = psu.transform;
             Gen.Box(t, "Shroud", Vector3.zero, new Vector3(0.19f, 0.088f, 0.19f), Gen.Mat(Gen.Hex(0x1b1d23), 0.7f, 0.55f));
             Gen.Box(t, "ShroudStripe", new Vector3(0, 0.03f, 0.0955f), new Vector3(0.19f, 0.004f, 0.0016f), Gen.Mat(Gen.Hex(0xF26B1D), 0f, 0.3f, 0.7f));
-            Gen.Label(t, "850W", 0.014f, Gen.Hex(0x8b96a3), new Vector3(0.05f, -0.025f, 0.0962f));
+            Gen.Label(t, "9001W", 0.014f, Gen.Hex(0x8b96a3), new Vector3(0.05f, -0.025f, 0.0962f));
             Col(t, Vector3.zero, new Vector3(0.19f, 0.088f, 0.19f));
 
             var fanPart = Part(PartId.PsuFan, t, "PsuFan", new Vector3(-0.04f, 0.0f, 0.0955f));
@@ -508,7 +556,7 @@ namespace Taller
             Gen.Cyl(ft, "Grill", Vector3.zero, 0.07f, 0.002f, Gen.Mat(Color.white, 0f, 0.4f, 0f, Gen.Grill(128, Gen.Hex(0x2a2d34), Gen.Hex(0x050506))), Quaternion.Euler(90, 0, 0));
             var dust = Gen.Cyl(ft, "Dust", new Vector3(0, 0, 0.0016f), 0.068f, 0.0005f, Gen.Alpha(dustTexture), Quaternion.Euler(90, 0, 0));
             Gen.NoHighlight(dust);
-            var rig = new FanRig { dust = () => sim.dustPsu, spins = () => false, dustRenderer = dust.GetComponent<Renderer>() };
+            var rig = new FanRig { dust = () => sim.dustPsu, spins = () => false, dustRenderer = dust.GetComponent<Renderer>(), part = PartId.PsuFan };
             fans.Add(rig);
             Col(ft, Vector3.zero, new Vector3(0.075f, 0.075f, 0.02f));
 
@@ -571,6 +619,9 @@ namespace Taller
                 Col(t, new Vector3(0, 0, 0.018f), new Vector3(0.0098f, 0.14f, 0.05f));
             }
             handStick = BuildStick(root, Vector3.zero, 9);
+            var handBox = handStick.gameObject.AddComponent<BoxCollider>();
+            handBox.size = new Vector3(0.05f, 0.14f, 0.06f);
+            handStick.gameObject.AddComponent<DragHandle>().kind = DragKind.HandRam;
             handNotch = Gen.Box(handStick, "Notch", new Vector3(0, -0.02f, -0.0155f), new Vector3(0.0048f, 0.004f, 0.003f), Gen.Mat(Gen.Hex(0xf2c230), 0f, 0.3f, 0.8f));
             Gen.NoHighlight(handNotch);
             handStick.gameObject.SetActive(false);
@@ -644,6 +695,8 @@ namespace Taller
         {
             // Wall power cable: PSU inlet to the power strip. Its plug is the tappable end.
             var plug = Part(PartId.PowerCable, root, "PowerPlug", new Vector3(-0.6f, 0.012f, 0.14f));
+            plugT = plug.transform;
+            plug.gameObject.AddComponent<DragHandle>().kind = DragKind.Plug;
             Gen.Box(plug.transform, "Plug", Vector3.zero, new Vector3(0.05f, 0.03f, 0.034f), black);
             Gen.Box(plug.transform, "PlugTag", new Vector3(0, 0.0165f, 0), new Vector3(0.03f, 0.004f, 0.028f), Gen.Mat(Gen.Hex(0xF26B1D), 0f, 0.3f, 0.4f));
             Col(plug.transform, Vector3.zero, new Vector3(0.12f, 0.09f, 0.1f));
@@ -652,7 +705,7 @@ namespace Taller
             inlet.transform.localPosition = new Vector3(-0.255f, 0.05f, -0.02f);
             inlet.AddComponent<PcPart>().id = PartId.PowerCable;
             Col(inlet.transform, Vector3.zero, new Vector3(0.05f, 0.07f, 0.05f));
-            Cable("PowerCable", rubber, 0.0035f,
+            powerRig = Cable("PowerCable", rubber, 0.0035f,
                 new[] { new Vector3(-0.2255f, 0.06f, 0f), new Vector3(-0.27f, 0.02f, 0.0f), new Vector3(-0.38f, 0.008f, 0.06f), new Vector3(-0.5f, 0.012f, 0.12f) },
                 new Vector3(-0.6f, 0.012f, 0.14f), new Vector3(-0.46f, 0.012f, 0.33f), plug.transform,
                 () => sim.wallPlugged ? 1f : 0f, 0.05f, PartId.PowerCable);
@@ -725,6 +778,9 @@ namespace Taller
                 foreach (var sy in new[] { -1f, 1f })
                     Gen.Cyl(diskScrews.transform, "Screw", new Vector3(sx * 0.044f, sy * 0.027f, 0.0046f), 0.008f, 0.003f, steel, Quaternion.Euler(90, 0, 0));
             diskHand = MakeDisk(root, "HandDisk");
+            var diskBox = diskHand.gameObject.AddComponent<BoxCollider>();
+            diskBox.size = new Vector3(0.11f, 0.08f, 0.03f);
+            diskHand.gameObject.AddComponent<DragHandle>().kind = DragKind.HandDisk;
 
             var conn = new GameObject("DiskConnector").transform;
             conn.SetParent(root, false);
@@ -745,10 +801,109 @@ namespace Taller
             var screen = Gen.Box(t, "Screen", new Vector3(0, 0.3f, 0.0125f), new Vector3(0.54f, 0.30f, 0.0008f), Gen.Mat(Color.white, 0f, 0.7f, 1f));
             Gen.NoHighlight(screen);
             screenRenderer = screen.GetComponent<Renderer>();
+            var picture = Wallpapers.For(wallpaper);
+            var pictureMat = Gen.Mat(Color.white, 0f, 0.4f, 0f, picture);
+            pictureMat.SetTexture("_EmissionMap", picture);
+            pictureMat.SetColor("_EmissionColor", Color.white * 1.1f);
+            wallpaperQuad = Gen.Box(t, "Wallpaper", new Vector3(0, 0.3f, 0.0132f), new Vector3(0.54f, 0.30f, 0.0004f), pictureMat);
+            Gen.NoHighlight(wallpaperQuad);
+            wallpaperQuad.gameObject.SetActive(false);
             Col(t, new Vector3(0, 0.3f, 0), new Vector3(0.58f, 0.34f, 0.05f));
             screenTitle = Gen.Label(t, "", 0.05f, Color.white, new Vector3(0, 0.34f, 0.0135f));
             screenBody = Gen.Label(t, "", 0.028f, Color.white, new Vector3(0, 0.28f, 0.0135f));
             screenSmall = Gen.Label(t, "", 0.02f, new Color(1, 1, 1, 0.75f), new Vector3(0, 0.22f, 0.0135f));
+        }
+
+        // ---- effects ----
+
+        public Vector3 WorldAnchor(PartId id) => root.TransformPoint(AnchorOf(id));
+
+        Vector3 AnchorOf(PartId id) => anchors.TryGetValue(id, out var at) ? at : new Vector3(0f, 0.25f, 0f);
+
+        public void Spark(PartId id) => fx.Spark(AnchorOf(id));
+
+        public void Dust(PartId id) => fx.Puff(AnchorOf(id), 14);
+
+        public void PuffAtWorld(Vector3 world) => fx.Puff(root.InverseTransformPoint(world), 3);
+
+        // ---- carrying things with a finger ----
+
+        public bool CanDrag(DragKind kind) => kind switch
+        {
+            DragKind.Plug => true,
+            DragKind.Panel => true,
+            DragKind.HandRam => sim != null && sim.handRamGb > 0,
+            DragKind.HandDisk => sim != null && sim.handDisk,
+            _ => false,
+        };
+
+        /// <summary>World position of the thing being carried, used to set the plane it slides on.</summary>
+        public Vector3 DragAnchor(DragKind kind) => kind switch
+        {
+            DragKind.Plug => plugT.position,
+            DragKind.Panel => panel.position,
+            DragKind.HandRam => handStick.position,
+            _ => diskHand.position,
+        };
+
+        public bool DragOnFloorPlane(DragKind kind) => kind == DragKind.Plug;
+
+        public void DragMove(DragKind kind, Vector3 world)
+        {
+            var l = root.InverseTransformPoint(world);
+            switch (kind)
+            {
+                case DragKind.Plug: powerRig.drag = new Vector3(l.x, Mathf.Max(0.02f, l.y), l.z); break;
+                case DragKind.Panel: panelDrag = l; break;
+                case DragKind.HandRam: ramDrag = l; break;
+                case DragKind.HandDisk: diskDrag = l; break;
+            }
+        }
+
+        /// <summary>Lets go: returns the action the drop means (plug in, take the panel off, press the RAM in...), or nothing to snap back.</summary>
+        public (ActionId action, PartId part)? DragEnd(DragKind kind, Vector3 world)
+        {
+            var l = root.InverseTransformPoint(world);
+            (ActionId, PartId)? result = null;
+            switch (kind)
+            {
+                case DragKind.Plug:
+                {
+                    float away = Vector3.Distance(l, powerRig.plugged);
+                    if (sim.wallPlugged) { if (away > 0.12f) result = (ActionId.Unplug, PartId.PowerCable); }
+                    else if (away < 0.12f) result = (ActionId.Plug, PartId.PowerCable);
+                    powerRig.drag = null;
+                    break;
+                }
+                case DragKind.Panel:
+                {
+                    float away = Vector3.Distance(l, new Vector3(0f, 0.23f, 0.1045f));
+                    if (!sim.panelOpen && away > 0.2f) result = (ActionId.OpenPanel, PartId.SidePanel);
+                    else if (sim.panelOpen && away < 0.25f) result = (ActionId.ClosePanel, PartId.SidePanel);
+                    panelDrag = null;
+                    break;
+                }
+                case DragKind.HandRam:
+                {
+                    float bestDistance = 0.07f;
+                    for (int i = 0; i < 4; i++)
+                    {
+                        var slot = parts[(PartId)((int)PartId.Ram1 + i)].transform.localPosition;
+                        float distance = Vector2.Distance(new Vector2(l.x, l.y), new Vector2(slot.x, slot.y));
+                        if (distance < bestDistance) { bestDistance = distance; result = (ActionId.RamPress, (PartId)((int)PartId.Ram1 + i)); }
+                    }
+                    ramDrag = null;
+                    break;
+                }
+                case DragKind.HandDisk:
+                {
+                    var bay = parts[PartId.DiskBay].transform.localPosition;
+                    if (Vector2.Distance(new Vector2(l.x, l.y), new Vector2(bay.x, bay.y)) < 0.1f) result = (ActionId.DiskInsert, PartId.DiskBay);
+                    diskDrag = null;
+                    break;
+                }
+            }
+            return result;
         }
 
         // ---- per-frame sync ----
@@ -771,7 +926,7 @@ namespace Taller
             float s = Smooth(panelT);
             var panelPos = Vector3.Lerp(new Vector3(0, 0.23f, 0.1045f), new Vector3(0f, 0.0105f, 0.44f), s);
             panelPos.y += Mathf.Sin(s * Mathf.PI) * 0.14f;
-            panel.localPosition = panelPos;
+            panel.localPosition = panelDrag ?? panelPos;
             panel.localRotation = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(-90f, 0f, 0f), s);
 
             rockerT = Mathf.MoveTowards(rockerT, sim.psuSwitchOn ? 1f : 0f, dt * 8f);
@@ -794,7 +949,7 @@ namespace Taller
             handStick.gameObject.SetActive(sim.handRamGb > 0);
             if (sim.handRamGb > 0)
             {
-                handStick.localPosition = new Vector3(0.03f, 0.40f + Mathf.Sin(time * 2f) * 0.004f, 0.045f);
+                handStick.localPosition = ramDrag ?? new Vector3(0.03f, 0.40f + Mathf.Sin(time * 2f) * 0.004f, 0.045f);
                 handStick.localRotation = Quaternion.Euler(0, Mathf.Sin(time * 1.2f) * 10f, 0);
                 handNotch.localPosition = new Vector3(0, sim.handNotchAligned ? -0.02f : 0.02f, -0.0155f);
             }
@@ -833,7 +988,7 @@ namespace Taller
             diskHand.gameObject.SetActive(sim.handDisk);
             if (sim.handDisk)
             {
-                diskHand.localPosition = new Vector3(0.12f, 0.40f + Mathf.Sin(time * 2f + 1f) * 0.004f, 0.12f);
+                diskHand.localPosition = diskDrag ?? new Vector3(0.12f, 0.40f + Mathf.Sin(time * 2f + 1f) * 0.004f, 0.12f);
                 diskHand.localRotation = Quaternion.Euler(0, Mathf.Sin(time * 1.1f) * 12f, 0);
             }
             diskCable.filter.gameObject.SetActive(sim.diskInBay);
@@ -845,6 +1000,8 @@ namespace Taller
             foreach (var f in fans)
             {
                 float dust = f.dust();
+                if (scrubPart.HasValue && (f.part == scrubPart.Value || (scrubPart.Value == PartId.CpuCooler && f.part == PartId.CpuFan)))
+                    dust *= 1f - scrubProgress;
                 float target = f.spins() ? f.rpm * (1f - 0.7f * Mathf.Clamp01(dust)) / 60f * 360f : 0f;
                 f.speed = Mathf.Lerp(f.speed, target, 1f - Mathf.Exp(-2.5f * dt));
                 if (f.rotor != null) f.rotor.Rotate(0, 0, -f.speed * dt * 0.35f, Space.Self);
@@ -872,6 +1029,7 @@ namespace Taller
             if (wallGroup != null && viewCamera != null)
                 wallGroup.SetActive(root.InverseTransformPoint(viewCamera.transform.position).z > -0.5f);
             UpdateHotspots(time);
+            fx.Smoke(sim.running && sim.temp > PcSim.HotLimit, (anchors.TryGetValue(PartId.CpuCooler, out var coolerAt) ? coolerAt : new Vector3(-0.07f, 0.27f, 0f)) + Vector3.up * 0.07f);
             UpdateMonitor(dt);
         }
 
@@ -880,6 +1038,7 @@ namespace Taller
             bootTime += dt;
             Color screen;
             string title = "", body = "", small = "";
+            bool showPicture = false;
             if (!sim.running || !hasBooted)
             {
                 screen = new Color(0.02f, 0.025f, 0.03f);
@@ -890,7 +1049,7 @@ namespace Taller
                 screen = new Color(0.02f, 0.03f, 0.05f);
                 title = "POST";
                 body = bootTime < 0.7f ? "Comprobando memoria..." : "Iniciando sistema...";
-                small = sim.InstalledRamGb + " GB RAM";
+                small = sim.InstalledRamGb + " GB RAM · prueba 42/42";
             }
             else if (sim.video != VideoPort.Gpu)
             {
@@ -903,8 +1062,10 @@ namespace Taller
                 screen = new Color(0.08f, 0.42f, 0.5f);
                 title = "Taller PC";
                 body = "Todo en orden";
+                showPicture = true;
                 small = sim.InstalledRamGb + " GB RAM · " + Mathf.RoundToInt(sim.temp) + " °C";
             }
+            wallpaperQuad.gameObject.SetActive(showPicture);
             screenBlock.SetColor(Gen.EmissionId, screen * 1.2f);
             screenBlock.SetColor(Gen.BaseColorId, screen);
             screenRenderer.SetPropertyBlock(screenBlock);

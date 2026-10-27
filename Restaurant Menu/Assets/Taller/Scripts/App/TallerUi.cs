@@ -43,6 +43,36 @@ namespace Taller
             BuildEventSystem();
             UiH.Sfx = name => app.audio.Play(name);
             UiH.Haptic = () => Haptics.Tap(8);
+            BuildCanvas();
+            app.Changed += OnChanged;
+            app.Toast += ShowToast;
+            app.Acted += OnActed;
+            app.Said += ShowBubble;
+            OnChanged();
+        }
+
+        /// <summary>Rebuilds every screen (text size and colour-blind mode are applied when the interface is built).</summary>
+        public void RebuildUi(System.Action then = null)
+        {
+            StopAllCoroutines();
+            StartCoroutine(RebuildRoutine(then));
+        }
+
+        IEnumerator RebuildRoutine(System.Action then)
+        {
+            var old = canvasRt.gameObject;
+            old.SetActive(false);
+            Destroy(old);
+            screens.Clear();
+            shown = (AppScreen)(-1);
+            yield return null;
+            BuildCanvas();
+            OnChanged();
+            then?.Invoke();
+        }
+
+        void BuildCanvas()
+        {
             var go = new GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             go.transform.SetParent(transform, false);
             canvas = go.GetComponent<Canvas>();
@@ -63,11 +93,7 @@ namespace Taller
             BuildStats();
             BuildModalLayer();
             BuildToastLayer();
-
-            app.Changed += OnChanged;
-            app.Toast += ShowToast;
-            app.Acted += OnActed;
-            OnChanged();
+            BuildGuide();
         }
 
         void OnDestroy()
@@ -76,6 +102,7 @@ namespace Taller
             app.Changed -= OnChanged;
             app.Toast -= ShowToast;
             app.Acted -= OnActed;
+            app.Said -= ShowBubble;
         }
 
         static void BuildEventSystem()
@@ -102,6 +129,7 @@ namespace Taller
             if (!Mathf.Approximately(UnityEngine.Screen.width / (float)Mathf.Max(1, UnityEngine.Screen.height), lastAspect)) FitScaler();
             if (UnityEngine.Screen.safeArea != lastSafe) ApplySafeArea();
             UpdatePlay();
+            UpdateGuide();
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) OnBack();
         }
 
@@ -288,6 +316,8 @@ namespace Taller
             t1.rectTransform.localEulerAngles = new Vector3(0, 0, 2f);
             var t2 = Txt(head, "PC", 290, Accent, TextAnchor.MiddleCenter, Face.Title);
             Outlined(t2, Navy, 10f, 16f);
+            t2.raycastTarget = true;
+            t2.gameObject.AddComponent<Button>().onClick.AddListener(() => app.TitleTap());
             Le(t2.gameObject, -1, 270);
             t2.rectTransform.localEulerAngles = new Vector3(0, 0, -2f);
             var sub = Txt(head, "Diagnostica y repara una compu sin miedo a romperla.", 44, Chalk, TextAnchor.UpperCenter, Face.BodyBold);

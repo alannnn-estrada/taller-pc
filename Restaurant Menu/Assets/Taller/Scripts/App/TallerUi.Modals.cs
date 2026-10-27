@@ -82,9 +82,9 @@ namespace Taller
 
         static readonly (string title, string body, int icon)[] Pages =
         {
-            ("Toca una pieza", "Toca cualquier parte de la PC para ver qué es y qué puedes hacer con ella. Arrastra para girar y pellizca para acercar.", 0),
-            ("Seguridad primero", "Antes de abrir: desconecta el cable y toca el metal del gabinete. Las etiquetas de arriba son botones: tócalas para actuar rápido.", 1),
-            ("Sigue las tareas", "La lista «Tareas» te dice el siguiente paso. Si te atoras, pulsa «Mostrar» o «Hazlo por mí» (cuesta 10 puntos).", 2),
+            ("Toca una pieza", "Toca una parte de la PC para saber qué es. Arrastra para girarla y junta dos dedos para acercar.", 0),
+            ("Seguridad primero", "Antes de abrir, desconecta el cable y toca el metal. Las etiquetas de arriba son botones: tócalas.", 1),
+            ("Sigue la lista", "«Tareas» te dice qué hacer. ¿Te atoraste? Pulsa «Mostrar» o «Hazlo por mí» (cuesta 10 puntos).", 2),
         };
 
         public void ShowTutorial(int page = 0)
@@ -191,17 +191,66 @@ namespace Taller
             ShowModal(card =>
             {
                 Txt(card, "AJUSTES", 64, Ink, TextAnchor.MiddleCenter, Face.Title);
-                SwitchRow(card, "Efectos de sonido", Icons.Sound, app.audio.enabledSounds, () => app.ToggleSound());
-                SwitchRow(card, "Música", Icons.Play, app.audio.enabledMusic, () => app.ToggleMusic());
-                SwitchRow(card, "Vibración", Icons.Bulb, Haptics.Enabled, () => app.ToggleHaptics());
-                SwitchRow(card, "Ayuda «Cómo hacerlo»", Icons.Eye, app.HowTo, () => app.SetHowTo(!app.HowTo));
+                var scroll = ScrollList(card, "SettingsList", out var list, 12, new RectOffset(0, 0, 4, 8));
+                Le(scroll.gameObject, -1, 800);
+                SwitchRow(list, "Efectos de sonido", Icons.Sound, app.audio.enabledSounds, () => app.ToggleSound());
+                SwitchRow(list, "Música", Icons.Play, app.audio.enabledMusic, () => app.ToggleMusic());
+                SwitchRow(list, "Vibración", Icons.Bulb, Haptics.Enabled, () => app.ToggleHaptics());
+                SwitchRow(list, "Ayuda «Cómo hacerlo»", Icons.Eye, app.HowTo, () => app.SetHowTo(!app.HowTo));
+                SwitchRow(list, "Mano que te guía", Icons.Hand, app.GuideOn, () => app.SetGuide(!app.GuideOn));
+                string[] sizes = { "normal", "grande", "muy grande" };
+                var size = Btn(list, "TextSize", "Texto " + sizes[Mathf.Clamp(PlayerPrefs.GetInt("taller.text", 0), 0, 2)] + "  ·  toca para cambiar", 32, PanelHi, Ink, 26,
+                    () => { app.CycleTextSize(); RebuildUi(ShowSettings); }, Icons.List);
+                Le(size.gameObject, -1, 118);
+                SwitchRow(list, "Modo daltónico", Icons.Shield, UiH.ColorBlind, () => app.ToggleColorBlind(), true);
+                var colours = Btn(list, "Themes", "Colores del taller", 34, PanelHi, Ink, 26, () => { CloseModal(); ShowThemes(); }, Icons.Cube);
+                Le(colours.gameObject, -1, 118);
+                var close = Btn(card, "Close", "LISTO", 38, Accent, Chalk, 32, CloseModal, null, Face.Title);
+                Le(close.gameObject, -1, 112);
+            });
+        }
+
+        /// <summary>The wall colours the player has earned.</summary>
+        void ShowThemes()
+        {
+            ShowModal(card =>
+            {
+                int stars = Unlocks.TotalStars;
+                Txt(card, "COLORES DEL TALLER", 52, Ink, TextAnchor.MiddleLeft, Face.Title);
+                Txt(card, "Tienes " + stars + " estrellas. Cada color se abre con más estrellas.", 30, Muted, TextAnchor.UpperLeft);
+                for (int i = 0; i < Unlocks.Themes.Length; i++)
+                {
+                    int index = i;
+                    var theme = Unlocks.Themes[i];
+                    bool open = stars >= theme.stars;
+                    bool current = Unlocks.ThemeIndex == i;
+                    var row = Btn(card, "Theme" + i, "", 30, current ? Hex(0xFFE08A) : PanelHi, Ink, 26, () =>
+                    {
+                        if (!open) { ShowToast("Te faltan " + (theme.stars - stars) + " estrellas.", Tone.Info); return; }
+                        Unlocks.SetTheme(index);
+                        app.ApplyTheme();
+                        app.RebuildPc();
+                        RebuildUi(ShowThemes);
+                    });
+                    Le(row.gameObject, -1, 120);
+                    var rt = row.GetComponent<RectTransform>();
+                    var content = Node("Content", rt);
+                    Stretch(content);
+                    HGroup(content, 20, new RectOffset(26, 26, 0, 0), TextAnchor.MiddleLeft, false, false);
+                    var swatch = Box(content, "Swatch", open ? theme.wall : Line, UiKit.Rounded, 16);
+                    Sticker(swatch.GetComponent<Image>(), 3.5f, 0f);
+                    Le(swatch.gameObject, 84, 84);
+                    Le(Txt(content, theme.name, 40, open ? Ink : Muted, TextAnchor.MiddleLeft, Face.Title).gameObject, -1, -1, 1);
+                    if (!open) Icon(content, Icons.Lock, Muted, 44);
+                    Txt(content, current ? "ACTUAL" : open ? "" : theme.stars + " ★", 26, current ? Accent : Muted, TextAnchor.MiddleRight, Face.Mono);
+                }
                 var close = Btn(card, "Close", "LISTO", 38, Accent, Chalk, 32, CloseModal, null, Face.Title);
                 Le(close.gameObject, -1, 112);
             });
         }
 
         /// <summary>A labelled on/off switch drawn as a sticker with a sliding knob.</summary>
-        void SwitchRow(Transform parent, string label, Sprite icon, bool on, Action toggle)
+        void SwitchRow(Transform parent, string label, Sprite icon, bool on, Action toggle, bool rebuild = false)
         {
             var row = Box(parent, "Switch_" + label, PanelHi, UiKit.Rounded, 26);
             Sticker(row.GetComponent<Image>(), 4f, 0f);
@@ -227,7 +276,8 @@ namespace Taller
             {
                 toggle();
                 app.audio.Play("toggle");
-                ShowSettings();
+                if (rebuild) RebuildUi(ShowSettings);
+                else ShowSettings();
             });
         }
 
@@ -467,7 +517,7 @@ namespace Taller
                 foreach (var (tool, name, hint) in tools)
                 {
                     var t = tool;
-                    var b = Btn(card, "Tool_" + t, "", 30, PanelHi, Ink, 36, () => { CloseModal(); app.Perform(ActionId.Clean, part, (int)t); });
+                    var b = Btn(card, "Tool_" + t, "", 30, PanelHi, Ink, 36, () => { CloseModal(); app.CleanWith(part, t); });
                     Le(b.gameObject, -1, 130);
                     var col = Node("Col", b.GetComponent<RectTransform>());
                     Stretch(col);
@@ -510,7 +560,18 @@ namespace Taller
 
             Outlined(Txt(resultBody, "¡CASO RESUELTO!", 32, Amber, TextAnchor.MiddleCenter, Face.Mono), Navy, 3f);
             Outlined(Txt(resultBody, l.title, 78, Chalk, TextAnchor.MiddleCenter, Face.Title), Navy, 6f, 8f);
-            Outlined(Txt(resultBody, l.customerName + " ya puede usar su PC.", 38, Chalk, TextAnchor.MiddleCenter, Face.BodyBold), Navy, 3f);
+            var reaction = Box(resultBody, "Reaction", Panel, UiKit.Rounded, 28);
+            Sticker(reaction.GetComponent<Image>(), 4f, 6f);
+            HGroup(reaction, 18, new RectOffset(18, 24, 16, 18), TextAnchor.MiddleLeft, false, false);
+            var face = Box(reaction, "Avatar", Hex2(l.customerColor), UiKit.Rounded, 18);
+            Sticker(face.GetComponent<Image>(), 3.5f, 0f);
+            Le(face.gameObject, 96, 96);
+            Stretch(Txt(face, l.customerName.Substring(0, 1), 60, Ink, TextAnchor.MiddleCenter, Face.Title).rectTransform);
+            var said = Node("Said", reaction);
+            Le(said.gameObject, -1, -1, 1);
+            VGroup(said, 2, null, TextAnchor.MiddleLeft);
+            Txt(said, l.customerName.ToUpperInvariant() + " · " + l.customerRole.ToUpperInvariant(), 20, Muted, TextAnchor.MiddleLeft, Face.Mono);
+            Txt(said, "«" + Customers.ForStars(l.number, session.stars) + "»", 38, Ink, TextAnchor.MiddleLeft, Face.BodyBold);
 
             var starsRow = Node("Stars", resultBody);
             Le(starsRow.gameObject, -1, 190);
