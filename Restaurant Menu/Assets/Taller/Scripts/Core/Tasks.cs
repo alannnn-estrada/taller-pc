@@ -64,8 +64,17 @@ namespace Taller
             return list.ToArray();
         }
 
-        public static TaskDef[] For(int level)
+        public static TaskDef[] For(int level, int variant = 0)
         {
+            if (level == 6 && variant == 1)
+                return Join(Prep,
+                    T("Desliza el disco en la bahía", "Toca la bahía de disco (abajo, al frente) y elige «1 · Deslizar el disco».", PartId.DiskBay,
+                        s => s.sim.diskInBay, (ActionId.DiskInsert, PartId.DiskBay, 0)),
+                    T("Atornilla el disco", "Elige «2 · Atornillar el disco».", PartId.DiskBay,
+                        s => s.sim.diskScrewed, (ActionId.DiskScrew, PartId.DiskBay, 0)),
+                    T("Conecta los cables SATA y de energía", "Elige «3 · Conectar SATA y energía».", PartId.DiskBay,
+                        s => s.sim.diskConnected, (ActionId.DiskConnect, PartId.DiskBay, 0)),
+                    ClosePanel, PlugBack, Finish());
             switch (level)
             {
                 case 1:

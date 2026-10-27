@@ -29,7 +29,36 @@ namespace Taller
         static Levels()
         {
             foreach (var level in All) level.tasks = TaskLists.For(level.number);
+            Storage.tasks = TaskLists.For(6, 1);
         }
+
+        /// <summary>The level to play: number 6 alternates between adding RAM (variant 0) and installing a disk (variant 1).</summary>
+        public static LevelDef For(int number, int variant) => number == 6 && variant == 1 ? Storage : All[number - 1];
+
+        public static readonly LevelDef Storage = new LevelDef
+        {
+            number = 6, title = "Más almacenamiento",
+            symptom = "Disco lleno: quiere agregar un SSD",
+            goal = "Instala el disco nuevo en la bahía, fíjalo y conéctalo para que la PC lo reconozca.",
+            customerName = "Marcos", customerRole = "Fotógrafo", customerColor = "#C58BDB",
+            customerQuote = "Mi disco ya está lleno de fotos. Compré un SSD, ¿me ayudas a instalarlo sin romper nada?",
+            setup = s => { s.handDisk = true; },
+            needed = new[] { PartId.DiskBay },
+            steps = new[] { "Prepara la PC con seguridad", "Monta y atornilla el disco", "Conecta los cables", "Prueba" },
+            hints = new[]
+            {
+                "Un disco nuevo necesita tres cosas: un lugar donde ir, sujetarse bien y recibir datos y energía.",
+                "Los discos de 2.5 pulgadas van en una bahía del gabinete y se atornillan para que no vibren.",
+                "Con la PC desconectada: desliza el disco en la bahía, atorníllalo y conecta el cable SATA y el de energía.",
+            },
+            learned = new[]
+            {
+                "Un disco SATA usa dos cables: uno de datos (a la placa) y uno de energía (de la fuente).",
+                "Se fija con tornillos para que no vibre ni se mueva.",
+                "Después de instalarlo, el sistema operativo lo reconoce y se formatea desde ahí.",
+            },
+            won = (s, b) => b.kind == BootKind.Ok && s.DiskInstalled,
+        };
 
         public static readonly LevelDef[] All =
         {
@@ -127,7 +156,7 @@ namespace Taller
                 hints = new[]
                 {
                     "Los pitidos son un código de la placa: cuenta cuántos son y de qué tipo (cortos o largos).",
-                    "3 pitidos cortos suelen indicar RAM; 1 largo y 8 cortos suelen indicar video. Revisa el manual de tu placa.",
+                    "En muchas placas AMI, 3 pitidos cortos indican memoria y 1 largo con 8 cortos indican video (en Award, 1 largo con 2 cortos es video). Confirma con el manual de tu placa.",
                     "Con la PC desconectada, reasienta la RAM hasta oír el clic y después la tarjeta de video.",
                 },
                 learned = new[]
@@ -180,12 +209,12 @@ namespace Taller
                 hints = new[]
                 {
                     "Las ranuras se llenan en un orden: dos módulos juntos no siempre trabajan en doble canal.",
-                    "Deja una ranura libre entre los dos módulos (por ejemplo la 2 y la 4).",
+                    "En muchas placas de 4 ranuras, dos módulos van en la 2 y la 4 contando desde el procesador (A2 y B2), no juntos.",
                     "Abre las pestañas de la ranura 4, alinea la muesca con la guía y presiona parejo hasta el clic.",
                 },
                 learned = new[]
                 {
-                    "Dos módulos van en ranuras alternadas (2 y 4, según el manual) para doble canal.",
+                    "Dos módulos van en ranuras alternadas (A2 y B2: la 2 y la 4 desde el procesador) para doble canal; el manual de la placa manda.",
                     "La muesca solo entra en un sentido: si no entra, no se fuerza.",
                     "Presiona parejo hasta oír el clic de las dos pestañas.",
                 },

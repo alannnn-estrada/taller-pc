@@ -31,6 +31,8 @@ namespace Taller
         void Start()
         {
             BuildEventSystem();
+            UiH.Sfx = name => app.audio.Play(name);
+            UiH.Haptic = () => Haptics.Tap(8);
             var go = new GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             go.transform.SetParent(transform, false);
             canvas = go.GetComponent<Canvas>();
@@ -48,6 +50,7 @@ namespace Taller
             BuildIntro();
             BuildPlay();
             BuildResult();
+            BuildStats();
             BuildModalLayer();
             BuildToastLayer();
 
@@ -100,6 +103,7 @@ namespace Taller
                 case AppScreen.Play: ShowPause(); break;
                 case AppScreen.Intro: app.ShowLevels(); break;
                 case AppScreen.Levels: app.ShowHome(); break;
+                case AppScreen.Stats: app.ShowHome(); break;
                 case AppScreen.Result: app.ShowLevels(); break;
             }
         }
@@ -138,6 +142,7 @@ namespace Taller
                 case AppScreen.Levels: RefreshLevels(); break;
                 case AppScreen.Intro: RefreshIntro(); break;
                 case AppScreen.Result: RefreshResult(); break;
+                case AppScreen.Stats: RefreshStats(); break;
                 case AppScreen.Play: EnterPlay(); break;
             }
             foreach (var kv in screens)
@@ -295,28 +300,21 @@ namespace Taller
             Le(how.gameObject, -1, 120);
 
             var row = Node("Row", foot);
-            Le(row.gameObject, -1, 104);
-            HGroup(row, 22, null, TextAnchor.MiddleCenter);
-            var chip = Pill(row, "Stars", Panel);
-            chip.GetComponent<Image>().raycastTarget = true;
-            var chipButton = chip.gameObject.AddComponent<Button>();
-            chipButton.targetGraphic = chip.GetComponent<Image>();
-            chipButton.transition = Selectable.Transition.None;
-            chipButton.onClick.AddListener(ShowResults);
-            chip.gameObject.AddComponent<PressScale>();
-            Sticker(Icon(chip, Icons.Star, Amber, 44), 3f, 0f);
-            starsChipText = Txt(chip, "0 / 18", 34, Ink, TextAnchor.MiddleCenter, Face.Mono);
-            var snd = Btn(row, "Sound", "", 40, Panel, Ink, 30, () => app.ToggleSound(), Icons.Sound);
-            Le(snd.gameObject, 104, 104);
-            soundIcon = snd.GetComponentsInChildren<Image>().Last();
+            Le(row.gameObject, -1, 116);
+            HGroup(row, 18, null, TextAnchor.MiddleCenter, true);
+            var stats = Btn(row, "Stats", "0 / 18", 40, Panel, Ink, 30, () => app.ShowStats(), Icons.Star, Face.Title);
+            Le(stats.gameObject, -1, -1, 1.5f);
+            Sticker(stats.GetComponentsInChildren<Image>().First(i => i.sprite == Icons.Star), 3f, 0f).color = Amber;
+            starsChipText = stats.GetComponentInChildren<Text>();
+            var settings = Btn(row, "Settings", "", 62, Panel, Ink, 30, ShowSettings, Icons.Gear);
+            Le(settings.gameObject, 116, -1, 0);
             var credits = Btn(row, "Credits", "Créditos", 34, Panel, Ink, 30, ShowCredits);
-            Le(credits.gameObject, 230, 104);
+            Le(credits.gameObject, -1, -1, 1);
         }
 
         void RefreshHome()
         {
             starsChipText.text = app.TotalStars + " / " + Levels.All.Length * 3;
-            soundIcon.sprite = app.audio.enabledSounds ? Icons.Sound : Icons.Mute;
         }
 
         // ---- LEVELS ----
@@ -347,9 +345,9 @@ namespace Taller
         void RefreshLevels()
         {
             Clear(levelList);
-            foreach (var level in Levels.All)
+            foreach (var number in Levels.All.Select(l => l.number))
             {
-                var def = level;
+                var def = app.LevelFor(number);
                 bool unlocked = app.Unlocked(def.number);
                 int stars = app.Stars(def.number);
                 var card = Box(levelList, "Level" + def.number, unlocked ? Panel : Line, UiKit.Rounded, 36);

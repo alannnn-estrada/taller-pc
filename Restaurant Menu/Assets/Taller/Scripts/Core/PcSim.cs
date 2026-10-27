@@ -8,7 +8,7 @@ namespace Taller
     {
         SidePanel, Chassis, PowerCable, PsuSwitch, Psu, PsuFan, PowerButton, FrontHeader,
         FanFront, FanRear, CpuCooler, CpuFan, CpuFanHeader, Ram1, Ram2, Ram3, Ram4,
-        Gpu, VideoCable, Monitor, Motherboard,
+        Gpu, VideoCable, Monitor, Motherboard, DiskBay,
     }
 
     public enum ActionId
@@ -16,6 +16,7 @@ namespace Taller
         Inspect, Plug, Unplug, SwitchOn, SwitchOff, OpenPanel, ClosePanel, Ground, Clean, Connect,
         Reseat, RamOpenClips, RamAlign, RamPress, RamRemove, VideoToGpu, VideoToBoard,
         CoolerRemove, PasteClean, PasteSmall, PasteLarge, CoolerMount, PowerOn, PowerOff,
+        DiskInsert, DiskScrew, DiskConnect,
     }
 
     public enum CleanTool { CompressedAir, AntistaticBrush, Vacuum, WetCloth }
@@ -58,6 +59,9 @@ namespace Taller
         public int handRamGb;
         public bool handNotchAligned;
 
+        public bool handDisk;
+        public bool diskInBay, diskScrewed, diskConnected;
+
         public bool gpuSeated = true;
         public VideoPort video = VideoPort.Gpu;
 
@@ -81,6 +85,11 @@ namespace Taller
         public int SeatedCount => ram.Count(r => r.state == RamState.Seated);
 
         public bool AnyRamLoose => ram.Any(r => r.state == RamState.Loose);
+
+        public bool DiskInstalled => diskInBay && diskScrewed && diskConnected;
+
+        string DiskNote => DiskInstalled ? " Disco nuevo detectado: 1 TB."
+            : diskInBay ? " El disco nuevo no aparece: revisa que esté atornillado y conectado." : "";
 
         public bool PowerReachesBoard => wallPlugged && psuSwitchOn;
 
@@ -133,13 +142,13 @@ namespace Taller
                 return new BootInfo
                 {
                     kind = BootKind.Beeps, beeps = "sss",
-                    text = "La PC pita 3 veces cortas y no muestra imagen. Ese patrón suele indicar un problema de memoria RAM.",
+                    text = "La PC pita 3 veces cortas y no muestra imagen. En muchas placas (BIOS AMI) ese patrón indica un problema de memoria RAM.",
                 };
             if (!gpuSeated)
                 return new BootInfo
                 {
                     kind = BootKind.Beeps, beeps = "lssssssss",
-                    text = "La PC pita 1 vez larga y 8 cortas y no muestra imagen. Ese patrón suele indicar un problema de video.",
+                    text = "La PC pita 1 vez larga y 8 cortas y no muestra imagen. En muchas placas (BIOS AMI) ese patrón indica un problema con el video.",
                 };
             if (video != VideoPort.Gpu)
                 return new BootInfo { kind = BootKind.NoSignal, text = "La PC enciende y los ventiladores giran, pero el monitor dice «Sin señal»." };
@@ -149,7 +158,7 @@ namespace Taller
                 return new BootInfo { kind = BootKind.OkHot, text = "La PC arranca, pero hace mucho ruido y funciona muy caliente." };
             if (SeatedCount >= 2 && !DualChannel)
                 return new BootInfo { kind = BootKind.OkSingleChannel, text = "La PC arranca con " + InstalledRamGb + " GB, pero la memoria trabaja en canal único: es más lenta." };
-            return new BootInfo { kind = BootKind.Ok, text = "La PC arranca normal y sin ruidos raros. Memoria: " + InstalledRamGb + " GB." };
+            return new BootInfo { kind = BootKind.Ok, text = "La PC arranca normal y sin ruidos raros. Memoria: " + InstalledRamGb + " GB." + DiskNote };
         }
     }
 }

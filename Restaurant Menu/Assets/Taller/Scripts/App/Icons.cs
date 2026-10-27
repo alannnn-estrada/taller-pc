@@ -28,6 +28,16 @@ namespace Taller
         public static Sprite Mute => Get("mute", (x, y) => Max(Poly(x, y, new[] { new Vector2(22, 48), new Vector2(46, 48), new Vector2(70, 28), new Vector2(70, 100), new Vector2(46, 80), new Vector2(22, 80) }), Max(Seg(x, y, 84, 48, 112, 80, 7f), Seg(x, y, 84, 80, 112, 48, 7f))));
         public static Sprite Refresh => Get("refresh", (x, y) => Max(Arc(x, y, 64, 64, 36, 9f, 40f, 330f), Poly(x, y, new[] { new Vector2(86, 112), new Vector2(86, 80), new Vector2(116, 96) })));
         public static Sprite Warning => Get("warn", (x, y) => Max(Ring(x, y, new[] { new Vector2(64, 18), new Vector2(112, 104), new Vector2(16, 104) }, 8f), Max(Seg(x, y, 64, 48, 64, 76, 8f), Disc(x, y, 64, 90, 6))));
+        public static Sprite Gear => Get("gear", (x, y) =>
+        {
+            float a = Arc(x, y, 64, 64, 30, 20f, 0f, 360f);
+            for (int i = 0; i < 8; i++)
+            {
+                float ang = i * 45f * Mathf.Deg2Rad;
+                a = Max(a, Seg(x, y, 64 + Mathf.Cos(ang) * 34, 64 + Mathf.Sin(ang) * 34, 64 + Mathf.Cos(ang) * 52, 64 + Mathf.Sin(ang) * 52, 17f));
+            }
+            return a;
+        });
         public static Sprite Dot => Get("dot", (x, y) => Disc(x, y, 64, 64, 60));
 
         // ---- shape functions: return alpha 0..1 for a pixel ----

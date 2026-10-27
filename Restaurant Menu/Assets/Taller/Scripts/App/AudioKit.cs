@@ -4,14 +4,17 @@ using UnityEngine;
 
 namespace Taller
 {
-    /// <summary>All sounds are generated at startup, so the app ships no audio files.</summary>
+    /// <summary>All sounds and the background music are generated at startup, so the app ships no audio files.</summary>
     public class AudioKit : MonoBehaviour
     {
         const int Rate = 44100;
 
         public bool enabledSounds = true;
+        public bool enabledMusic = true;
+        /// <summary>1 in the menus, lower while playing so the PC's own sounds stay clear.</summary>
+        public float musicLevel = 1f;
 
-        AudioSource sfx, hum, beeper;
+        AudioSource sfx, hum, beeper, music;
         readonly Dictionary<string, AudioClip> clips = new();
         AudioClip beepShort, beepLong;
         Coroutine beepRun;
@@ -21,7 +24,8 @@ namespace Taller
             sfx = gameObject.AddComponent<AudioSource>();
             beeper = gameObject.AddComponent<AudioSource>();
             hum = gameObject.AddComponent<AudioSource>();
-            sfx.playOnAwake = beeper.playOnAwake = hum.playOnAwake = false;
+            music = gameObject.AddComponent<AudioSource>();
+            sfx.playOnAwake = beeper.playOnAwake = hum.playOnAwake = music.playOnAwake = false;
 
             clips["click"] = Burst("click", 0.035f, 1800f, 0.8f, 60f);
             clips["plug"] = Burst("plug", 0.14f, 150f, 0.9f, 25f);
@@ -31,12 +35,39 @@ namespace Taller
             clips["boot"] = Tones("boot", new[] { 523f, 659f, 784f }, 0.11f, 0.4f, false);
             clips["win"] = Tones("win", new[] { 523f, 659f, 784f, 1046f }, 0.14f, 0.45f, false);
             clips["tap"] = Burst("tap", 0.05f, 900f, 0.5f, 45f);
+            clips["snap"] = Mix(Burst("a", 0.07f, 2500f, 0.7f, 80f), Burst("b", 0.09f, 140f, 0.9f, 40f));
+            clips["screw"] = Ratchet();
+            clips["star"] = Bell(988f, 0.8f);
+            clips["hint"] = Tones("hint", new[] { 660f, 880f }, 0.09f, 0.35f, false);
+            clips["whoosh"] = Noise("whoosh", 0.22f, 0.28f, 3f);
+            clips["warn"] = Tones("warn", new[] { 330f, 277f, 330f }, 0.08f, 0.4f, true);
+            clips["toggle"] = Burst("toggle", 0.05f, 1300f, 0.55f, 55f);
             beepShort = Tones("beepS", new[] { 1000f }, 0.12f, 0.35f, true);
             beepLong = Tones("beepL", new[] { 1000f }, 0.45f, 0.35f, true);
 
             hum.clip = Hum();
             hum.loop = true;
             hum.volume = 0f;
+
+            music.loop = true;
+            music.volume = 0f;
+            musicJob = System.Threading.Tasks.Task.Run(MusicData);
+        }
+
+        System.Threading.Tasks.Task<float[]> musicJob;
+
+        void Update()
+        {
+            if (musicJob != null && musicJob.IsCompleted)
+            {
+                if (!musicJob.IsFaulted) music.clip = Make("music", musicJob.Result);
+                musicJob = null;
+            }
+            if (music.clip == null) return;
+            float target = enabledMusic ? 0.22f * musicLevel : 0f;
+            music.volume = Mathf.MoveTowards(music.volume, target, Time.unscaledDeltaTime * 0.5f);
+            if (target > 0f && !music.isPlaying) music.Play();
+            else if (target <= 0f && music.volume <= 0.001f && music.isPlaying) music.Pause();
         }
 
         public void Play(string name)
@@ -86,7 +117,7 @@ namespace Taller
             return clip;
         }
 
-        static AudioClip Burst(string name, float seconds, float freq, float gain, float decay)
+        static float[] BurstData(float seconds, float freq, float gain, float decay)
         {
             var d = new float[(int)(seconds * Rate)];
             for (int i = 0; i < d.Length; i++)
@@ -94,7 +125,46 @@ namespace Taller
                 float t = i / (float)Rate;
                 d[i] = Mathf.Sin(2f * Mathf.PI * freq * t) * Mathf.Exp(-decay * t) * gain;
             }
-            return Make(name, d);
+            return d;
+        }
+
+        static AudioClip Burst(string name, float seconds, float freq, float gain, float decay) => Make(name, BurstData(seconds, freq, gain, decay));
+
+        static AudioClip Mix(AudioClip a, AudioClip b)
+        {
+            int n = Mathf.Max(a.samples, b.samples);
+            var da = new float[a.samples];
+            var db = new float[b.samples];
+            a.GetData(da, 0);
+            b.GetData(db, 0);
+            var d = new float[n];
+            for (int i = 0; i < n; i++) d[i] = (i < da.Length ? da[i] : 0f) + (i < db.Length ? db[i] : 0f);
+            return Make("mix", d);
+        }
+
+        /// <summary>A screwdriver turning: a few quick ticks.</summary>
+        static AudioClip Ratchet()
+        {
+            var d = new float[(int)(0.42f * Rate)];
+            for (int k = 0; k < 6; k++)
+            {
+                var tick = BurstData(0.05f, 1700f - k * 90f, 0.6f, 70f);
+                int at = (int)(k * 0.065f * Rate);
+                for (int i = 0; i < tick.Length && at + i < d.Length; i++) d[at + i] += tick[i];
+            }
+            return Make("screw", d);
+        }
+
+        static AudioClip Bell(float freq, float seconds)
+        {
+            var d = new float[(int)(seconds * Rate)];
+            for (int i = 0; i < d.Length; i++)
+            {
+                float t = i / (float)Rate;
+                float env = Mathf.Exp(-5f * t) * (1f - Mathf.Exp(-t * 200f));
+                d[i] = (Mathf.Sin(2f * Mathf.PI * freq * t) + 0.4f * Mathf.Sin(2f * Mathf.PI * freq * 2.01f * t) + 0.2f * Mathf.Sin(2f * Mathf.PI * freq * 3.02f * t)) * env * 0.35f;
+            }
+            return Make("bell", d);
         }
 
         static AudioClip Noise(string name, float seconds, float gain, float shape)
@@ -140,6 +210,71 @@ namespace Taller
                 d[i] = (Mathf.Sin(2f * Mathf.PI * 120f * t) * 0.25f + Mathf.Sin(2f * Mathf.PI * 240f * t) * 0.1f + low * 0.9f) * 0.5f;
             }
             return Make("hum", d);
+        }
+
+        // ---- calm background music: soft pads on a four-chord loop, sparse pentatonic plucks, a little echo ----
+
+        static void AddNote(float[] buf, float start, float seconds, float freq, float amp, bool pad)
+        {
+            int n = buf.Length;
+            int first = (int)(start * Rate);
+            int count = (int)(seconds * Rate);
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)Rate;
+                float env, s;
+                if (pad)
+                {
+                    env = Mathf.Min(1f, t / 1.3f) * Mathf.Clamp01((seconds - t) / 1.6f);
+                    s = Mathf.Sin(2f * Mathf.PI * freq * t) + 0.5f * Mathf.Sin(2f * Mathf.PI * freq * 1.004f * t) + 0.18f * Mathf.Sin(2f * Mathf.PI * freq * 2f * t);
+                }
+                else
+                {
+                    env = Mathf.Exp(-3.4f * t) * (1f - Mathf.Exp(-t * 90f));
+                    s = Mathf.Sin(2f * Mathf.PI * freq * t) + 0.3f * Mathf.Sin(2f * Mathf.PI * freq * 2f * t);
+                }
+                buf[(first + i) % n] += s * env * amp;
+            }
+        }
+
+        /// <summary>Computed on a worker thread so the first frames of the app are not delayed.</summary>
+        static float[] MusicData()
+        {
+            const float bpm = 66f;
+            float beat = 60f / bpm;
+            const int bars = 8;
+            int n = (int)(bars * 4 * beat * Rate);
+            var buf = new float[n];
+            float[][] chords =
+            {
+                new[] { 130.81f, 164.81f, 196.00f, 246.94f },
+                new[] { 110.00f, 130.81f, 164.81f, 196.00f },
+                new[] { 87.31f, 110.00f, 130.81f, 164.81f },
+                new[] { 98.00f, 123.47f, 146.83f, 164.81f },
+            };
+            for (int bar = 0; bar < bars; bar++)
+            {
+                var chord = chords[bar % 4];
+                float start = bar * 4 * beat;
+                foreach (float f in chord) AddNote(buf, start, 5f * beat, f * 2f, 0.045f, true);
+                AddNote(buf, start, 5f * beat, chord[0] * 0.5f, 0.07f, true);
+            }
+            float[] scale = { 523.25f, 587.33f, 659.25f, 783.99f, 880.00f, 1046.50f };
+            var rnd = new System.Random(11);
+            for (int k = 0; k < bars * 8; k++)
+                if (rnd.NextDouble() < 0.42)
+                    AddNote(buf, k * beat * 0.5f, 1.8f, scale[rnd.Next(scale.Length)], 0.05f, false);
+
+            int delay = (int)(beat * 0.75f * Rate);
+            for (int pass = 0; pass < 2; pass++)
+            {
+                var copy = (float[])buf.Clone();
+                for (int i = 0; i < n; i++) buf[(i + delay) % n] += copy[i] * 0.33f;
+            }
+            float peak = 0.001f;
+            for (int i = 0; i < n; i++) peak = Mathf.Max(peak, Mathf.Abs(buf[i]));
+            for (int i = 0; i < n; i++) buf[i] = buf[i] / peak * 0.6f;
+            return buf;
         }
     }
 }

@@ -10,6 +10,10 @@ namespace Taller
     /// <summary>Small toolkit for building uGUI in code: palette, fonts, boxes, text, buttons and layout shortcuts.</summary>
     public static class UiH
     {
+        /// <summary>Set by the interface so every button can click and buzz without knowing about audio.</summary>
+        public static System.Action<string> Sfx;
+        public static System.Action Haptic;
+
         // Workshop palette: warm paper and ink with safety orange, in the spirit of tactile sticker-style game UIs.
         public static readonly Color Navy = Hex(0x1E1B18);   // ink: outlines, shadows and text on bright buttons
         public static readonly Color Wall = Hex(0x2D4F55);   // workshop wall behind the 3D scene
@@ -149,9 +153,10 @@ namespace Taller
             var b = rt.gameObject.AddComponent<Button>();
             b.targetGraphic = img;
             b.transition = Selectable.Transition.None;
+            b.onClick.AddListener(() => { Sfx?.Invoke("tap"); Haptic?.Invoke(); });
             if (click != null) b.onClick.AddListener(click);
             rt.gameObject.AddComponent<PressScale>();
-            if (bg.a > 0.1f) Sticker(img);
+            if (bg.a > 0.1f) { Sticker(img); Gloss(rt, radius); }
             var row = rt;
             if (icon != null && !string.IsNullOrEmpty(label))
             {
@@ -176,6 +181,25 @@ namespace Taller
             else Stretch(Txt(rt, label, size, fg, TextAnchor.MiddleCenter, face).rectTransform);
             _ = row;
             return b;
+        }
+
+        /// <summary>A lighter top half and a darker bottom lip: makes flat buttons read as raised keys.</summary>
+        public static void Gloss(RectTransform rt, float radius)
+        {
+            var shine = Box(rt, "Shine", new Color(1f, 1f, 1f, 0.38f), UiKit.Rounded, 5f);
+            shine.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            shine.anchorMin = new Vector2(0f, 1f);
+            shine.anchorMax = new Vector2(1f, 1f);
+            shine.offsetMin = new Vector2(Mathf.Min(radius, 26f) + 4f, -17f);
+            shine.offsetMax = new Vector2(-(Mathf.Min(radius, 26f) + 4f), -9f);
+            shine.SetAsFirstSibling();
+            var shade = Box(rt, "Shade", new Color(0f, 0f, 0f, 0.16f), UiKit.Rounded, 5f);
+            shade.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            shade.anchorMin = new Vector2(0f, 0f);
+            shade.anchorMax = new Vector2(1f, 0f);
+            shade.offsetMin = new Vector2(Mathf.Min(radius, 26f) + 4f, 9f);
+            shade.offsetMax = new Vector2(-(Mathf.Min(radius, 26f) + 4f), 17f);
+            shade.SetAsFirstSibling();
         }
 
         public static RectTransform Pill(Transform parent, string name, Color bg, float radius = 32)

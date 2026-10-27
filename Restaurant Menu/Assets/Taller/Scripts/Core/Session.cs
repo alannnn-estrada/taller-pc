@@ -222,12 +222,12 @@ namespace Taller
                     if (p == PartId.CpuFanHeader)
                     {
                         sim.cpuFanConnected = true;
-                        Say(o, Tone.Good, "Conectaste el ventilador al conector CPU_FAN.", "click");
+                        Say(o, Tone.Good, "Conectaste el ventilador al conector CPU_FAN.", "plug");
                     }
                     else
                     {
                         sim.frontHeaderOn = true;
-                        Say(o, Tone.Good, "Conectaste el cable del panel frontal a la placa.", "click");
+                        Say(o, Tone.Good, "Conectaste el cable del panel frontal a la placa.", "plug");
                     }
                     break;
 
@@ -239,6 +239,12 @@ namespace Taller
                 case ActionId.RamPress:
                 case ActionId.RamRemove:
                     Ram(o, a, p);
+                    break;
+
+                case ActionId.DiskInsert:
+                case ActionId.DiskScrew:
+                case ActionId.DiskConnect:
+                    Disk(o, a);
                     break;
 
                 case ActionId.VideoToGpu:
@@ -322,7 +328,7 @@ namespace Taller
             {
                 if (sim.gpuSeated) { Say(o, Tone.Info, "La tarjeta de video ya estaba bien asentada."); return; }
                 sim.gpuSeated = true;
-                Say(o, Tone.Good, "Presionaste la tarjeta de video hasta el clic.", "click");
+                Say(o, Tone.Good, "Presionaste la tarjeta de video hasta el clic.", "snap");
                 return;
             }
             var slot = sim.ram[PartInfo.RamIndex(p)];
@@ -332,7 +338,7 @@ namespace Taller
                 return;
             }
             slot.state = RamState.Seated;
-            Say(o, Tone.Good, "Presionaste el módulo de RAM hasta oír el clic de las pestañas.", "click");
+            Say(o, Tone.Good, "Presionaste el módulo de RAM hasta oír el clic de las pestañas.", "snap");
         }
 
         void Ram(Outcome o, ActionId a, PartId p)
@@ -372,7 +378,33 @@ namespace Taller
                     slot.clipsOpen = false;
                     sim.handRamGb = 0;
                     sim.handNotchAligned = false;
-                    Say(o, Tone.Good, "¡Clic! El módulo quedó instalado.", "click");
+                    Say(o, Tone.Good, "¡Clic! El módulo quedó instalado.", "snap");
+                    break;
+            }
+        }
+
+        void Disk(Outcome o, ActionId a)
+        {
+            o.delta += Safety(out string warn);
+            o.warning = warn;
+            o.delta += Unneeded(PartId.DiskBay);
+            switch (a)
+            {
+                case ActionId.DiskInsert:
+                    if (!sim.handDisk) { Say(o, Tone.Info, "No hay un disco nuevo para instalar."); break; }
+                    sim.handDisk = false;
+                    sim.diskInBay = true;
+                    Say(o, Tone.Good, "Deslizaste el disco en la bahía. Aún está suelto: falta atornillarlo.", "click");
+                    break;
+                case ActionId.DiskScrew:
+                    if (!sim.diskInBay) { Say(o, Tone.Info, "Primero desliza el disco en la bahía."); break; }
+                    sim.diskScrewed = true;
+                    Say(o, Tone.Good, "Atornillaste el disco: ya no se mueve ni vibra.", "screw");
+                    break;
+                default:
+                    if (!sim.diskInBay) { Say(o, Tone.Info, "Primero desliza el disco en la bahía."); break; }
+                    sim.diskConnected = true;
+                    Say(o, Tone.Good, "Conectaste el cable SATA de datos y el cable de energía de la fuente.", "plug");
                     break;
             }
         }
@@ -407,7 +439,7 @@ namespace Taller
                 default:
                     if (sim.paste == PasteState.None) { Say(o, Tone.Info, "Aplica pasta térmica antes de montar el disipador."); break; }
                     sim.coolerMounted = true;
-                    Say(o, Tone.Good, "Montaste el disipador y lo apretaste en cruz.", "click");
+                    Say(o, Tone.Good, "Montaste el disipador y lo apretaste en cruz.", "screw");
                     break;
             }
         }
@@ -526,6 +558,13 @@ namespace Taller
                         ok = sim.paste == PasteState.Good || sim.paste == PasteState.Small;
                     }
                     break;
+                case PartId.DiskBay:
+                    ok = !sim.diskInBay || sim.DiskInstalled;
+                    text = sim.handDisk ? "La bahía está vacía y tienes el disco nuevo en la mano."
+                        : !sim.diskInBay ? "La bahía de disco está vacía."
+                        : sim.DiskInstalled ? "El disco está bien montado, atornillado y conectado."
+                        : "El disco está en la bahía, pero falta " + (!sim.diskScrewed ? "atornillarlo" : "") + (!sim.diskScrewed && !sim.diskConnected ? " y " : "") + (!sim.diskConnected ? "conectar sus cables" : "") + ".";
+                    break;
                 case PartId.SidePanel: text = sim.panelOpen ? "El panel está retirado." : "Panel de cristal, bien colocado."; break;
                 case PartId.Chassis: text = "Metal sin pintura: sirve para descargar la estática."; break;
                 case PartId.Psu: text = "La fuente luce normal por fuera."; break;
@@ -606,6 +645,14 @@ namespace Taller
                 case PartId.VideoCable:
                     if (sim.video == VideoPort.Board) Add(ActionId.VideoToGpu, "Pasar a la tarjeta de video", primary: true);
                     else Add(ActionId.VideoToBoard, "Pasar a la placa base");
+                    break;
+                case PartId.DiskBay:
+                    if (sim.handDisk) Add(ActionId.DiskInsert, "1 · Deslizar el disco en la bahía", open, needOpen, true);
+                    if (sim.diskInBay)
+                    {
+                        Add(ActionId.DiskScrew, "2 · Atornillar el disco", open && !sim.diskScrewed, open ? null : needOpen);
+                        Add(ActionId.DiskConnect, "3 · Conectar SATA y energía", open && !sim.diskConnected, open ? null : needOpen);
+                    }
                     break;
                 case PartId.CpuCooler:
                     if (sim.coolerMounted) Add(ActionId.CoolerRemove, "Retirar el disipador", open, needOpen);

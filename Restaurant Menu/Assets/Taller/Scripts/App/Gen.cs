@@ -106,7 +106,7 @@ namespace Taller
 
         public static TextMesh Label(Transform parent, string text, float height, Color color, Vector3 pos, Quaternion? rot = null)
         {
-            var go = new GameObject("Label", typeof(TextMesh), typeof(MeshRenderer));
+            var go = new GameObject("Label", typeof(TextMesh));
             go.transform.SetParent(parent, false);
             go.transform.localPosition = pos;
             go.transform.localRotation = rot ?? Quaternion.Euler(0, 180, 0);

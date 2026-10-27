@@ -24,6 +24,7 @@ namespace Taller
             PartId.Ram4 => "RAM · ranura 4",
             PartId.Gpu => "Tarjeta de video",
             PartId.VideoCable => "Cable de video",
+            PartId.DiskBay => "Bahía de disco",
             PartId.Monitor => "Monitor",
             _ => "Placa base",
         };
@@ -47,13 +48,14 @@ namespace Taller
             PartId.Gpu => "Genera la imagen que ves en el monitor.",
             PartId.VideoCable => "Lleva la imagen al monitor. Con tarjeta de video dedicada, va en su puerto.",
             PartId.Monitor => "Muestra la imagen de la PC.",
+            PartId.DiskBay => "Aquí se monta un disco de 2.5 pulgadas. Necesita tornillos, un cable de datos (SATA) y uno de energía.",
             _ => "Conecta todas las piezas entre sí.",
         };
 
         public static bool NeedsOpenPanel(PartId p) => p switch
         {
             PartId.FrontHeader or PartId.FanFront or PartId.FanRear or PartId.CpuCooler or PartId.CpuFan or PartId.CpuFanHeader
-                or PartId.Ram1 or PartId.Ram2 or PartId.Ram3 or PartId.Ram4 or PartId.Gpu or PartId.Motherboard => true,
+                or PartId.Ram1 or PartId.Ram2 or PartId.Ram3 or PartId.Ram4 or PartId.Gpu or PartId.Motherboard or PartId.DiskBay => true,
             _ => false,
         };
 

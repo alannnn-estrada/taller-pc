@@ -59,6 +59,7 @@ namespace Taller
 
         IEnumerator ModalIn()
         {
+            app.audio.Play("whoosh");
             StartCoroutine(UiAnim.Pop(modalCard, 0.9f, 0.35f));
             yield return UiAnim.Fade(modalGroup, 1f, 0.2f);
         }
@@ -125,6 +126,52 @@ namespace Taller
             });
         }
 
+        // ---- settings ----
+
+        void ShowSettings()
+        {
+            ShowModal(card =>
+            {
+                Txt(card, "AJUSTES", 64, Ink, TextAnchor.MiddleCenter, Face.Title);
+                SwitchRow(card, "Efectos de sonido", Icons.Sound, app.audio.enabledSounds, () => app.ToggleSound());
+                SwitchRow(card, "Música", Icons.Play, app.audio.enabledMusic, () => app.ToggleMusic());
+                SwitchRow(card, "Vibración", Icons.Bulb, Haptics.Enabled, () => app.ToggleHaptics());
+                var close = Btn(card, "Close", "LISTO", 38, Accent, Chalk, 32, CloseModal, null, Face.Title);
+                Le(close.gameObject, -1, 112);
+            });
+        }
+
+        /// <summary>A labelled on/off switch drawn as a sticker with a sliding knob.</summary>
+        void SwitchRow(Transform parent, string label, Sprite icon, bool on, Action toggle)
+        {
+            var row = Box(parent, "Switch_" + label, PanelHi, UiKit.Rounded, 26);
+            Sticker(row.GetComponent<Image>(), 4f, 0f);
+            row.GetComponent<Image>().raycastTarget = true;
+            Le(row.gameObject, -1, 118);
+            HGroup(row, 20, new RectOffset(28, 28, 0, 0), TextAnchor.MiddleLeft, false, false);
+            Icon(row, icon, Ink, 52);
+            Le(Txt(row, label, 38, Ink, TextAnchor.MiddleLeft, Face.BodyBold).gameObject, -1, -1, 1);
+            var track = Box(row, "Track", on ? Green : Line, UiKit.Rounded, 30);
+            Sticker(track.GetComponent<Image>(), 4f, 0f);
+            Le(track.gameObject, 132, 68);
+            var knob = Box(track, "Knob", Chalk, UiKit.Circle);
+            Sticker(knob.GetComponent<Image>(), 3.5f, 0f);
+            knob.anchorMin = knob.anchorMax = new Vector2(on ? 1f : 0f, 0.5f);
+            knob.pivot = new Vector2(on ? 1f : 0f, 0.5f);
+            knob.sizeDelta = new Vector2(54, 54);
+            knob.anchoredPosition = new Vector2(on ? -7f : 7f, 0f);
+            var button = row.gameObject.AddComponent<Button>();
+            button.targetGraphic = row.GetComponent<Image>();
+            button.transition = Selectable.Transition.None;
+            row.gameObject.AddComponent<PressScale>();
+            button.onClick.AddListener(() =>
+            {
+                toggle();
+                app.audio.Play("toggle");
+                ShowSettings();
+            });
+        }
+
         // ---- credits ----
 
         void ShowCredits()
@@ -153,8 +200,8 @@ namespace Taller
                 Le(resume.gameObject, -1, 120);
                 var restart = Btn(card, "Restart", "Reiniciar caso", 38, PanelHi, Ink, 32, () => { CloseModal(); app.Retry(); }, Icons.Refresh);
                 Le(restart.gameObject, -1, 110);
-                var sound = Btn(card, "Sound", app.audio.enabledSounds ? "Sonido activado" : "Sonido apagado", 36, PanelHi, Ink, 32, () => { app.ToggleSound(); ShowPause(); }, app.audio.enabledSounds ? Icons.Sound : Icons.Mute);
-                Le(sound.gameObject, -1, 110);
+                var settings = Btn(card, "Settings", "Ajustes", 36, PanelHi, Ink, 32, ShowSettings, Icons.Gear);
+                Le(settings.gameObject, -1, 110);
                 var quit = Btn(card, "Quit", "Salir al menú", 38, PanelHi, Red, 32, () => { CloseModal(); app.ShowLevels(); });
                 Le(quit.gameObject, -1, 110);
             });
@@ -201,16 +248,29 @@ namespace Taller
                     var task = session.Tasks[i];
                     bool done = task.done(session);
                     bool isCurrent = i == current;
-                    var row = Node("Task" + (i + 1), list);
-                    VGroup(row, 4, new RectOffset(4, 4, 10, 6));
-                    row.localEulerAngles = new Vector3(0, 0, i % 2 == 0 ? 0.25f : -0.25f);
+                    RectTransform row;
                     if (isCurrent)
                     {
+                        row = Box(list, "Task" + (i + 1), Hex(0xFFE08A), UiKit.Rounded, 18);
+                        Sticker(row.GetComponent<Image>(), 4.5f, 7f);
+                        VGroup(row, 8, new RectOffset(18, 18, 18, 20));
+                        row.localEulerAngles = new Vector3(0, 0, -0.4f);
                         currentRow = row;
-                        var mark = Box(row, "Highlighter", WithAlpha(Amber, 0.75f), UiKit.Rounded, 12);
-                        mark.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
-                        Stretch(mark);
-                        mark.SetAsFirstSibling();
+                        var tag = Box(row, "Now", Accent, UiKit.Rounded, 12);
+                        tag.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+                        Sticker(tag.GetComponent<Image>(), 3f, 0f);
+                        tag.anchorMin = tag.anchorMax = new Vector2(1f, 1f);
+                        tag.pivot = new Vector2(1f, 0.5f);
+                        tag.sizeDelta = new Vector2(118, 40);
+                        tag.anchoredPosition = new Vector2(-14f, 4f);
+                        tag.localEulerAngles = new Vector3(0, 0, 3f);
+                        Stretch(Txt(tag, "AHORA", 20, Chalk, TextAnchor.MiddleCenter, Face.Mono).rectTransform);
+                    }
+                    else
+                    {
+                        row = Node("Task" + (i + 1), list);
+                        VGroup(row, 4, new RectOffset(4, 4, 10, 6));
+                        row.localEulerAngles = new Vector3(0, 0, i % 2 == 0 ? 0.25f : -0.25f);
                     }
 
                     var line = Node("Line", row);
@@ -253,8 +313,8 @@ namespace Taller
                         var how = Txt(row, task.how, 28, Ink, TextAnchor.UpperLeft);
                         how.rectTransform.offsetMin = Vector2.zero;
                         var buttons = Node("Buttons", row);
-                        Le(buttons.gameObject, -1, 92);
-                        HGroup(buttons, 14, new RectOffset(0, 0, 4, 8), TextAnchor.MiddleCenter, true);
+                        Le(buttons.gameObject, -1, 96);
+                        HGroup(buttons, 14, new RectOffset(0, 0, 6, 6), TextAnchor.MiddleCenter, true);
                         var show = Btn(buttons, "Show", "Mostrar", 30, Accent, Chalk, 22, () => { CloseModal(); app.ShowCurrentTask(); }, Icons.Eye, Face.Title);
                         Le(show.gameObject, -1, -1, 1);
                         var help = Btn(buttons, "DoIt", "Hazlo por mí  −" + Session.HelpCost, 28, Panel, Ink, 22, () => { app.AutoStep(); if (app.screen == AppScreen.Play) ShowTasks(); });
@@ -439,7 +499,7 @@ namespace Taller
             for (int i = 0; i < stars.Count; i++)
             {
                 if (stars[i] == null) yield break;
-                if (i < session.stars) app.audio.Play("tap");
+                if (i < session.stars) { app.audio.Play("star"); Haptics.Tap(25); }
                 yield return UiAnim.Pop(stars[i], 0f, 0.5f);
                 yield return new WaitForSecondsRealtime(0.12f);
             }

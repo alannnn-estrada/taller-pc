@@ -223,7 +223,32 @@ namespace Taller.Tests
         [Test]
         public void FollowingTheChecklistSolvesEveryLevelWithoutPenalties([Range(1, 6)] int level)
         {
-            var s = Start(level);
+            SolveByChecklist(Start(level));
+        }
+
+        [Test]
+        public void TheStorageVariantOfLevelSixIsSolvableByChecklist()
+        {
+            var s = new Session(Levels.Storage);
+            SolveByChecklist(s);
+            Assert.IsTrue(s.sim.DiskInstalled);
+        }
+
+        [Test]
+        public void ForgettingTheScrewLeavesTheDiskUndetected()
+        {
+            var s = new Session(Levels.Storage);
+            Safe(s);
+            s.Do(ActionId.DiskInsert, PartId.DiskBay);
+            s.Do(ActionId.DiskConnect, PartId.DiskBay);
+            Finish(s);
+            var o = s.Do(ActionId.PowerOn, PartId.PowerButton);
+            Assert.IsFalse(s.won);
+            StringAssert.Contains("no aparece", o.message);
+        }
+
+        static void SolveByChecklist(Session s)
+        {
             for (int guard = 0; guard < 40 && s.CurrentTask >= 0; guard++)
                 foreach (var (action, part, arg) in s.Tasks[s.CurrentTask].auto)
                     s.Do(action, part, arg);

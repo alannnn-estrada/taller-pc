@@ -53,6 +53,10 @@ namespace Taller
         readonly List<Renderer> rgb = new();
         MaterialPropertyBlock ledBlock;
 
+        Transform diskHand, diskMounted;
+        GameObject diskScrews;
+        CableRig diskCable;
+        float diskSlide;
         Transform panel, rocker, gpuBody, coolerBody, handStick, handNotch, paste, powerLed;
         Collider panelCollider;
         readonly Transform[] stick = new Transform[4];
@@ -246,6 +250,7 @@ namespace Taller
             BuildFans();
             BuildFront();
             BuildCables();
+            BuildDisk();
             BuildMonitor();
             foreach (var p in parts.Values) p.Collect();
             BuildHotspots();
@@ -680,6 +685,46 @@ namespace Taller
                 new Vector3(0.108f, 0.2f, -0.078f), new Vector3(0.108f, 0.2f, -0.078f), null, () => 1f, 0f);
         }
 
+        Transform MakeDisk(Transform parent, string name)
+        {
+            var disk = new GameObject(name).transform;
+            disk.SetParent(parent, false);
+            Gen.Box(disk, "Body", Vector3.zero, new Vector3(0.1f, 0.07f, 0.007f), Gen.Mat(Gen.Hex(0x9aa3ad), 1f, 0.55f));
+            Gen.Box(disk, "Label", new Vector3(0, 0, 0.0039f), new Vector3(0.082f, 0.05f, 0.0008f), Gen.Mat(Gen.Hex(0xF4EBD8), 0f, 0.35f));
+            Gen.Box(disk, "Stripe", new Vector3(0, -0.018f, 0.0044f), new Vector3(0.082f, 0.008f, 0.0006f), Gen.Mat(Gen.Hex(0xF26B1D), 0f, 0.3f, 0.3f));
+            Gen.Label(disk, "SSD 1 TB", 0.012f, Gen.Hex(0x1E1B18), new Vector3(0, 0.008f, 0.0046f));
+            return disk;
+        }
+
+        void BuildDisk()
+        {
+            diskSlide = 0f;
+            var bay = Part(PartId.DiskBay, root, "DiskBay", new Vector3(0.12f, 0.05f, 0f));
+            var t = bay.transform;
+            var metal = Gen.Mat(Gen.Hex(0x3a3f48), 0.8f, 0.5f);
+            Gen.Box(t, "Tray", new Vector3(0, -0.038f, 0), new Vector3(0.12f, 0.004f, 0.15f), metal);
+            Gen.Box(t, "RailL", new Vector3(-0.058f, 0, 0), new Vector3(0.004f, 0.08f, 0.15f), metal);
+            Gen.Box(t, "RailR", new Vector3(0.058f, 0, 0), new Vector3(0.004f, 0.08f, 0.15f), metal);
+            Gen.Box(t, "BackPlate", new Vector3(0, 0, -0.073f), new Vector3(0.12f, 0.08f, 0.004f), metal);
+            Col(t, Vector3.zero, new Vector3(0.13f, 0.09f, 0.17f));
+
+            diskMounted = MakeDisk(t, "Disk");
+            diskScrews = new GameObject("Screws");
+            diskScrews.transform.SetParent(diskMounted, false);
+            foreach (var sx in new[] { -1f, 1f })
+                foreach (var sy in new[] { -1f, 1f })
+                    Gen.Cyl(diskScrews.transform, "Screw", new Vector3(sx * 0.044f, sy * 0.027f, 0.0046f), 0.008f, 0.003f, steel, Quaternion.Euler(90, 0, 0));
+            diskHand = MakeDisk(root, "HandDisk");
+
+            var conn = new GameObject("DiskConnector").transform;
+            conn.SetParent(root, false);
+            Gen.Box(conn, "Block", Vector3.zero, new Vector3(0.016f, 0.01f, 0.01f), Gen.Mat(Gen.Hex(0xd6403a), 0f, 0.35f));
+            diskCable = Cable("DiskCable", Gen.Mat(Gen.Hex(0xd6403a), 0f, 0.3f), 0.003f,
+                new[] { new Vector3(0.105f, 0.125f, -0.078f), new Vector3(0.15f, 0.1f, -0.06f), new Vector3(0.16f, 0.07f, -0.03f) },
+                new Vector3(0.082f, 0.078f, -0.02f), new Vector3(0.17f, 0.15f, 0.12f), conn,
+                () => sim.diskConnected ? 1f : 0f, 0.02f);
+        }
+
         void BuildMonitor()
         {
             var mon = Part(PartId.Monitor, root, "Monitor", new Vector3(-0.72f, 0.0f, -0.2f));
@@ -770,6 +815,18 @@ namespace Taller
                 pb.SetColor(Gen.BaseColorId, look.col);
                 pasteRenderer.SetPropertyBlock(pb);
             }
+
+            diskSlide = Mathf.MoveTowards(diskSlide, sim.diskInBay ? 1f : 0f, dt * 2.5f);
+            diskMounted.gameObject.SetActive(sim.diskInBay);
+            diskMounted.localPosition = new Vector3(0, 0, Mathf.Lerp(0.1f, 0f, Smooth(diskSlide)));
+            diskScrews.SetActive(sim.diskScrewed);
+            diskHand.gameObject.SetActive(sim.handDisk);
+            if (sim.handDisk)
+            {
+                diskHand.localPosition = new Vector3(0.12f, 0.40f + Mathf.Sin(time * 2f + 1f) * 0.004f, 0.12f);
+                diskHand.localRotation = Quaternion.Euler(0, Mathf.Sin(time * 1.1f) * 12f, 0);
+            }
+            diskCable.filter.gameObject.SetActive(sim.diskInBay);
 
             foreach (var cable in cables) UpdateCable(cable, dt);
             if (cpuFanCableRig != null) cpuFanCableRig.filter.gameObject.SetActive(sim.coolerMounted);
@@ -864,6 +921,8 @@ namespace Taller
                     return new View { target = new Vector3(0.03f, 0.27f, -0.06f), yaw = 8f, pitch = 8f, distance = 0.62f };
                 case PartId.CpuCooler: case PartId.CpuFan: case PartId.CpuFanHeader:
                     return new View { target = new Vector3(-0.07f, 0.27f, -0.03f), yaw = 10f, pitch = 12f, distance = 0.5f };
+                case PartId.DiskBay:
+                    return new View { target = new Vector3(0.12f, 0.06f, 0f), yaw = 22f, pitch = 16f, distance = 0.85f };
                 case PartId.Gpu:
                     return new View { target = new Vector3(-0.05f, 0.145f, -0.03f), yaw = 12f, pitch = 14f, distance = 0.6f };
                 case PartId.FrontHeader:

@@ -28,5 +28,11 @@
 3. Apunta al marcador completo. La PC aparece encima; los anillos naranjas marcan las piezas tocables.
 4. Gira con un dedo, acerca con dos. Vuelve al modo mesa con el mismo botón.
 
-## Resultados y datos
-Toca el contador de estrellas del inicio para ver la confianza antes y después, los casos resueltos, los fallos de seguridad y el tiempo del primer caso. *Copiar datos* pone un CSV en el portapapeles; *Nuevo participante* borra todo para el siguiente probador.
+## Ajustes
+El botón del engrane (inicio o pausa) activa o apaga los efectos de sonido, la música y la vibración.
+
+## Resultados
+El botón de estrellas del inicio abre la pantalla de resultados: progreso, confianza antes y después, cómo juegas (casos sin ayuda, fallos de seguridad, tiempo), cada caso e insignias. Para evaluadores, al final están *Exportar datos* (CSV al portapapeles) y *Nuevo participante* (borra todo).
+
+## Caso 6
+Alterna cada vez que lo resuelves: una vez se instala memoria RAM y la siguiente un disco SSD en la bahía.

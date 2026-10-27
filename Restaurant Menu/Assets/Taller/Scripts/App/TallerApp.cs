@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Taller
 {
-    public enum AppScreen { Home, Levels, Intro, Play, Result }
+    public enum AppScreen { Home, Levels, Intro, Play, Result, Stats }
 
     /// <summary>Game flow: menus, the current level, the selected part, and the glue between rules, 3D view, sound and UI.</summary>
     public class TallerApp : MonoBehaviour
@@ -28,6 +28,9 @@ namespace Taller
         const string PrefStars = "taller.stars.";
         const string PrefTutorial = "taller.tutorial";
         const string PrefSound = "taller.sound";
+        const string PrefMusic = "taller.music";
+        const string PrefHaptics = "taller.haptics";
+        const string PrefVariant = "taller.variant6";
 
         bool bootedOnce;
         float levelStart;
@@ -37,6 +40,8 @@ namespace Taller
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             tutorialSeen = PlayerPrefs.GetInt(PrefTutorial, 0) == 1;
             audio.enabledSounds = PlayerPrefs.GetInt(PrefSound, 1) == 1;
+            audio.enabledMusic = PlayerPrefs.GetInt(PrefMusic, 1) == 1;
+            Haptics.Enabled = PlayerPrefs.GetInt(PrefHaptics, 1) == 1;
             rig.StateChanged += () => Changed?.Invoke();
             rig.Tapped += OnTapped;
             ShowHome();
@@ -56,6 +61,23 @@ namespace Taller
             PlayerPrefs.SetInt(PrefTutorial, 1);
             Changed?.Invoke();
         }
+
+        public void ToggleMusic()
+        {
+            audio.enabledMusic = !audio.enabledMusic;
+            PlayerPrefs.SetInt(PrefMusic, audio.enabledMusic ? 1 : 0);
+            Changed?.Invoke();
+        }
+
+        public void ToggleHaptics()
+        {
+            Haptics.Enabled = !Haptics.Enabled;
+            PlayerPrefs.SetInt(PrefHaptics, Haptics.Enabled ? 1 : 0);
+            Haptics.Tap(30);
+            Changed?.Invoke();
+        }
+
+        public void ShowStats() => Go(AppScreen.Stats);
 
         public void ToggleSound()
         {
@@ -88,9 +110,12 @@ namespace Taller
 
         public void ShowLevels() => Go(AppScreen.Levels);
 
+        /// <summary>Level 6 alternates between adding RAM and installing a disk each time it is solved.</summary>
+        public LevelDef LevelFor(int number) => Levels.For(number, PlayerPrefs.GetInt(PrefVariant, 0));
+
         public void OpenIntro(int number)
         {
-            level = Levels.All[number - 1];
+            level = LevelFor(number);
             Go(AppScreen.Intro);
         }
 
@@ -131,6 +156,7 @@ namespace Taller
         {
             if (selected.HasValue && pc.parts.TryGetValue(selected.Value, out var old)) old.SetSelected(false);
             selected = part;
+            Haptics.Tap(10);
             if (part.HasValue && pc.parts.TryGetValue(part.Value, out var p)) p.SetSelected(true);
             rig.Focus(part);
             audio.Play("tap");
@@ -148,12 +174,20 @@ namespace Taller
             var o = session.Do(action, part, arg);
             lastOutcome = o;
             audio.Play(o.sfx);
+            if (o.tone == Tone.Bad) Haptics.Error();
+            else if (o.warning != null) Haptics.Pulse(90);
+            else if (o.tone != Tone.Info) Haptics.Tap(18);
             if (o.booted)
             {
                 bootedOnce = true;
                 pc.ShowBoot(o.boot);
-                if (o.boot.kind == BootKind.Beeps) audio.Beeps(o.boot.beeps);
+                if (o.boot.kind == BootKind.Beeps)
+                {
+                    audio.Beeps(o.boot.beeps);
+                    Haptics.Beeps(o.boot.beeps);
+                }
             }
+            if (o.won) Haptics.Success();
             if (o.message != null && !o.needsTool) Toast?.Invoke(o.message, o.tone);
             if (o.warning != null) StartCoroutine(DelayedToast(o.warning, Tone.Warn, 1.4f));
             Acted?.Invoke(o);
@@ -164,6 +198,7 @@ namespace Taller
         IEnumerator DelayedToast(string text, Tone tone, float seconds)
         {
             yield return new WaitForSecondsRealtime(seconds);
+            audio.Play("warn");
             Toast?.Invoke(text, tone);
         }
 
@@ -175,6 +210,7 @@ namespace Taller
             if (s != null && s.won)
             {
                 PlayerPrefs.SetInt(PrefStars + level.number, Mathf.Max(Stars(level.number), s.stars));
+                if (level.number == 6) PlayerPrefs.SetInt(PrefVariant, 1 - PlayerPrefs.GetInt(PrefVariant, 0));
                 PlayerPrefs.Save();
                 Metrics.Add(new LevelRecord
                 {
@@ -189,6 +225,7 @@ namespace Taller
         {
             for (int i = 1; i <= Levels.All.Length; i++) PlayerPrefs.DeleteKey(PrefStars + i);
             PlayerPrefs.DeleteKey(PrefTutorial);
+            PlayerPrefs.DeleteKey(PrefVariant);
             tutorialSeen = false;
             PlayerPrefs.Save();
             Changed?.Invoke();
@@ -198,7 +235,8 @@ namespace Taller
         {
             text = session.NextHint(out cost);
             if (text == null) return false;
-            audio.Play("tap");
+            audio.Play("hint");
+            Haptics.Tap(20);
             Changed?.Invoke();
             return true;
         }
@@ -247,6 +285,7 @@ namespace Taller
         void Update()
         {
             pc.guide = guided && screen == AppScreen.Play ? CurrentTaskDef?.part : null;
+            audio.musicLevel = screen == AppScreen.Play ? 0.55f : 1f;
             if (session == null || screen != AppScreen.Play) { audio.SetFans(false, 0f); return; }
             var sim = session.sim;
             audio.SetFans(sim.running, sim.Noise);
