@@ -112,7 +112,7 @@ namespace Taller
                 HGroup(dots, 14, null, TextAnchor.MiddleCenter);
                 for (int i = 0; i < Pages.Length; i++) Le(Box(dots, "Dot", i == page ? Accent : Line, UiKit.Circle).gameObject, 18, 18);
                 bool last = page == Pages.Length - 1;
-                var next = Btn(card, "Next", last ? "¡A jugar!" : "Siguiente", 42, Accent, Navy, 44, () =>
+                var next = Btn(card, "Next", last ? "¡Comenzar!" : "Siguiente", 42, Accent, Navy, 44, () =>
                 {
                     if (last) { app.MarkTutorialSeen(); CloseModal(); }
                     else ShowTutorial(page + 1);

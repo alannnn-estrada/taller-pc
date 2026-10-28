@@ -18,7 +18,7 @@ namespace Taller
             {
                 Txt(card, before ? "ANTES DE EMPEZAR" : "AL TERMINAR", 22, Accent, TextAnchor.MiddleLeft, Face.Mono);
                 Txt(card, "¿Qué tan seguro te sientes para abrir y revisar tu PC?", 54, Ink, TextAnchor.UpperLeft, Face.Title);
-                Txt(card, "Responde con sinceridad: no hay respuestas malas. Sirve para medir si el juego ayuda.", 32, Muted, TextAnchor.UpperLeft);
+                Txt(card, "Responde con sinceridad: no hay respuestas malas. Sirve para medir si la app ayuda.", 32, Muted, TextAnchor.UpperLeft);
 
                 var row = Node("Scale", card);
                 Le(row.gameObject, -1, 190);
@@ -162,7 +162,7 @@ namespace Taller
                 Le(col.gameObject, -1, -1, 1);
                 VGroup(col, 0, null, TextAnchor.MiddleLeft);
                 Txt(col, def.title, 34, record != null ? Ink : Muted, TextAnchor.MiddleLeft, Face.BodyBold);
-                Txt(col, record == null ? "Sin jugar" : Clock(record.seconds) + " · " + record.faults + " fallos" + (record.Unaided ? " · sin ayuda" : ""), 26, Muted, TextAnchor.MiddleLeft);
+                Txt(col, record == null ? "Sin resolver" : Clock(record.seconds) + " · " + record.faults + " fallos" + (record.Unaided ? " · sin ayuda" : ""), 26, Muted, TextAnchor.MiddleLeft);
                 var starRow = StarRow(line, record?.stars ?? 0, 40);
                 Le(starRow.gameObject, 150, -1);
             }

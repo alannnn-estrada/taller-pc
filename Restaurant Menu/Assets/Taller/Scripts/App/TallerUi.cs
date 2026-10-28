@@ -331,7 +331,7 @@ namespace Taller
             var foot = Node("Foot", sf);
             Fill(foot, new Vector2(0, 0), new Vector2(1, 0), new Vector2(56, 50), new Vector2(-56, 570));
             VGroup(foot, 26, null, TextAnchor.LowerCenter);
-            var play = Btn(foot, "Play", "JUGAR", 64, Accent, Chalk, 40, () =>
+            var play = Btn(foot, "Play", "COMENZAR", 64, Accent, Chalk, 40, () =>
             {
                 if (Metrics.ConfidenceBefore == 0 && Metrics.Records.Count == 0) ShowSurvey(true, () => app.ShowLevels());
                 else app.ShowLevels();
@@ -341,7 +341,7 @@ namespace Taller
             var helpRow = Node("HelpRow", foot);
             Le(helpRow.gameObject, -1, 120);
             HGroup(helpRow, 18, null, TextAnchor.MiddleCenter, true);
-            var how = Btn(helpRow, "How", "Cómo se juega", 36, Panel, Ink, 36, () => ShowTutorial(), null, Face.BodyBold);
+            var how = Btn(helpRow, "How", "Cómo funciona", 36, Panel, Ink, 36, () => ShowTutorial(), null, Face.BodyBold);
             Le(how.gameObject, -1, -1, 1.25f);
             var book = Btn(helpRow, "Notebook", "Libreta", 36, Panel, Ink, 36, ShowNotebook, Icons.Book, Face.BodyBold);
             Le(book.gameObject, -1, -1, 1);

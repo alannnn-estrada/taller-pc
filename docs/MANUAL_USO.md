@@ -5,8 +5,8 @@
 2. Conecta el teléfono y ejecuta: `adb install -r "Restaurant Menu/Builds/TallerPC.apk"`.
 3. Abre **Taller PC**.
 
-## Jugar
-1. **Inicio:** pulsa *Jugar*. La primera vez aparece una pregunta de confianza (1 a 5); es parte de la evaluación.
+## Uso
+1. **Inicio:** pulsa *Comenzar*. La primera vez aparece una pregunta de confianza (1 a 5); es parte de la evaluación.
 2. **Casos:** elige un caso. Cada cliente trae un síntoma. Los casos se desbloquean en orden.
 3. **Orden de trabajo:** lee lo que cuenta el cliente y pulsa *Empezar caso*.
 4. **Reparar:** toca una pieza de la PC para ver qué es y qué puedes hacer con ella.
