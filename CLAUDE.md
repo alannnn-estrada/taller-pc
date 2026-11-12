@@ -1,6 +1,6 @@
 # Taller PC – AR game for learning PC maintenance (Unity + Vuforia)
 
-University project (TESI). The previous project (Café La Milpa AR menu, commit `6a84542` on `main`, web prototype in `web/`) was discarded by the professors. This branch (`pc-taller`) is the new one. Proposal: `Propuesta_AR_Mantenimiento_PC.docx` (mobile AR game for non-technical users: diagnose and fix a desktop PC; six levels; hints, score, safety rules; Image Target, Android).
+University project (TESI). Proposal: `Propuesta_AR_Mantenimiento_PC.docx` (mobile AR game for non-technical users: diagnose and fix a desktop PC; six levels; hints, score, safety rules; Image Target, Android).
 
 Conventions (user): code and comments in English; user-facing UI text in Spanish; minimal comments; prefix shell commands with `rtk`; terse replies in Spanish ("caveman"); never commit secrets.
 
@@ -30,4 +30,3 @@ Everything lives in `Assets/Taller/`; scene `Assets/Taller/Scenes/Taller.unity` 
 - Tune `arScale`, TextMesh label sizes on the PC, boot overlay timings, difficulty and copy with the professor's feedback.
 - Optional: better 3D models (Sketchfab CC-BY via token), more levels, confidence/usability survey screen from the proposal's metrics, English/Spanish toggle.
 - Regenerate the Sketchfab token (it was pasted in chat once).
-- Old web prototype still in `web/` (not part of this project).
